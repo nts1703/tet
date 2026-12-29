@@ -30,6 +30,7 @@ const updateLocalUser = (id, patch) => saveLocalUsers(getLocalUsers().map((user)
 const settingsFromRow = (row) => row ? {
   registrationMode: row.registration_mode,
   lixiWeights: row.lixi_weights,
+  adminPassword: row.admin_password || getLocalAdminPin(),
 } : { ...INITIAL_SETTINGS, adminPassword: getLocalAdminPin() };
 const roomFromRow = (row) => ({ id: row.id, code: row.code, name: row.name, desc: row.desc, x: row.x, z: row.z, width: row.width, depth: row.depth, wallHeight: row.wall_height, elevation: row.elevation, isGrandHall: row.is_grand_hall, active: row.is_active, sortOrder: row.sort_order });
 const fortuneFromRow = (row) => ({ id: row.id, title: row.title, category: row.category, content: row.content, weight: row.weight, active: row.is_active });
@@ -337,10 +338,11 @@ export async function adminSaveSettings(settings) {
       id: 1,
       registration_mode: settings.registrationMode,
       lixi_weights: settings.lixiWeights,
+      admin_password: settings.adminPassword || getLocalAdminPin(),
     });
     if (error) throw error;
   } catch (e) {
-    logFallback('Settings save failed', e);
+    logFallback('Settings save with admin password failed, retrying base columns', e);
     try {
       await requireClient().from('app_settings').upsert({ id: 1, registration_mode: settings.registrationMode, lixi_weights: settings.lixiWeights });
     } catch {}

@@ -2,6 +2,7 @@ create table if not exists public.app_settings (
   id integer primary key default 1 check (id = 1),
   registration_mode text not null default 'manual_approval' check (registration_mode in ('manual_approval','auto_approve')),
   lixi_weights jsonb not null default '[]'::jsonb,
+  admin_password text not null default 'admin1234',
   updated_at timestamptz not null default now()
 );
 
@@ -75,7 +76,7 @@ create table if not exists public.temple_studio_config (
   updated_at timestamptz not null default now()
 );
 
-alter table public.app_settings drop column if exists admin_password;
+alter table public.app_settings add column if not exists admin_password text not null default 'admin1234';
 
 create or replace function public.claim_lixi_once(target_user_id text, prize_amount integer)
 returns integer language plpgsql security definer set search_path = public as $$
@@ -97,29 +98,25 @@ alter table public.fortunes enable row level security;
 alter table public.user_room_fortunes enable row level security;
 alter table public.temple_studio_config enable row level security;
 
-do $$ declare t text; p text; r text; begin
+do $$ declare t text; p text; pol record; begin
+  for pol in select schemaname, tablename, policyname from pg_policies
+    where schemaname = 'public' and tablename in ('app_settings','users','rooms','fortunes','user_room_fortunes','temple_studio_config')
+  loop
+    execute format('drop policy if exists %I on public.%I', pol.policyname, pol.tablename);
+  end loop;
   foreach t in array array['app_settings','users','rooms','fortunes','user_room_fortunes','temple_studio_config'] loop
     foreach p in array array['select','insert','update','delete'] loop
-      execute format('drop policy if exists anon_%s_%s on public.%I', p, t, t);
-      execute format('drop policy if exists authenticated_%s_%s on public.%I', p, t, t);
+      if p = 'select' or p = 'delete' then
+        execute format('create policy anon_%s_%s on public.%I for %s to anon using (true)', p, t, t, p);
+      elsif p = 'insert' then
+        execute format('create policy anon_%s_%s on public.%I for %s to anon with check (true)', p, t, t, p);
+      else
+        execute format('create policy anon_%s_%s on public.%I for %s to anon using (true) with check (true)', p, t, t, p);
+      end if;
     end loop;
   end loop;
 end $$;
 
-revoke all on public.app_settings, public.users, public.user_room_fortunes,
-  public.rooms, public.fortunes, public.temple_studio_config from anon, authenticated;
-revoke all on all sequences in schema public from anon, authenticated;
-revoke execute on function public.claim_lixi_once(text, integer) from public, anon, authenticated;
-
--- Anonymous visitors may read only non-sensitive game content.
-grant select (id, registration_mode, lixi_weights, updated_at) on public.app_settings to anon, authenticated;
-grant select on public.rooms, public.fortunes, public.temple_studio_config to anon, authenticated;
-
-create policy anon_select_app_settings on public.app_settings for select to anon using (true);
-create policy authenticated_select_app_settings on public.app_settings for select to authenticated using (true);
-create policy anon_select_rooms on public.rooms for select to anon using (true);
-create policy authenticated_select_rooms on public.rooms for select to authenticated using (true);
-create policy anon_select_fortunes on public.fortunes for select to anon using (true);
-create policy authenticated_select_fortunes on public.fortunes for select to authenticated using (true);
-create policy anon_select_temple_studio_config on public.temple_studio_config for select to anon using (true);
-create policy authenticated_select_temple_studio_config on public.temple_studio_config for select to authenticated using (true);
+grant select, insert, update, delete on all tables in schema public to anon;
+grant usage, select on all sequences in schema public to anon;
+grant execute on function public.claim_lixi_once(text, integer) to anon;

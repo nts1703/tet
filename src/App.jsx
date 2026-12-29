@@ -1112,10 +1112,6 @@ export default function App() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (isSupabaseConfigured) {
-                notify('Quản trị online đang khóa cho đến khi bật xác thực Supabase Auth.');
-                return;
-              }
               const validPin = settings.adminPassword || 'admin1234';
               if (adminPin === validPin) {
                 setAdminUnlocked(true);
@@ -1127,7 +1123,7 @@ export default function App() {
             className="w-full max-w-sm bg-[#FAF6EE] rounded-3xl p-6 space-y-4 shadow-2xl"
           >
             <h2 className="text-lg font-bold text-stone-900">Đăng nhập quản trị</h2>
-            <p className="text-xs text-stone-600">{isSupabaseConfigured ? 'Trang quản trị online đang khóa vì dự án chưa bật xác thực OTP.' : 'Nhập mật khẩu quản trị để mở trang quản trị cục bộ.'}</p>
+            <p className="text-xs text-stone-600">Nhập mật khẩu quản trị để mở trang quản trị.</p>
             <input autoFocus type="password" value={adminPin} onChange={(e) => setAdminPin(e.target.value)} placeholder="Mật khẩu quản trị" className="w-full px-4 py-3 rounded-xl border border-stone-300" />
             <div className="flex gap-2"><button className="flex-1 py-3 rounded-xl bg-amber-600 text-white font-semibold cursor-pointer">Vào Admin</button><button type="button" onClick={() => setShowAdmin(false)} className="px-4 rounded-xl bg-stone-200 cursor-pointer">Đóng</button></div>
           </form>
