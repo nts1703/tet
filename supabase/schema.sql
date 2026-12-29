@@ -25,6 +25,10 @@ create table if not exists public.users (
   updated_at timestamptz not null default now()
 );
 
+alter table public.users add column if not exists last_entered_at timestamptz;
+alter table public.users add column if not exists last_exited_at timestamptz;
+alter table public.users add column if not exists total_play_seconds integer not null default 0;
+
 create table if not exists public.rooms (
   id text primary key,
   code text not null unique,
