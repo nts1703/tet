@@ -2541,7 +2541,6 @@ export default function Temple3DScene({
   onNearPlayerChangeRef.current = onNearPlayerChange;
   const throwAnimTimerRef = useRef(0);
   const isStunnedRef = useRef(false);
-  const activeThrowRef = useRef(null);
   const localThrownRef = useRef(null);
   const lastThrowSeqRef = useRef(0);
 
@@ -2597,7 +2596,7 @@ export default function Temple3DScene({
         remoteUpsertRef.current?.(peer);
       })
       .on('broadcast', { event: 'player-throw' }, ({ payload }) => {
-        if (!active || !payload?.targetId) return;
+        if (!active || !payload?.targetId || localThrownRef.current) return;
         if (String(payload.targetId) === key) {
           const startX = playerPosRef.current.x;
           const startZ = playerPosRef.current.z;
@@ -3854,20 +3853,6 @@ export default function Temple3DScene({
     scene.add(player);
     onlinePlayersRef.current.forEach((peer) => remoteUpsertRef.current?.(peer));
 
-    // Gate Test Bot (always stands near Tam Quan gate for testing Throw + 3s Stun locally)
-    const gateBotSpot = new THREE.Vector3(2.4, 0, 36.5);
-    const gateBotChar = createPlayerCharacter('youth_red|short|robe');
-    gateBotChar.root.add(createPlayerNameTag('Bot Thử Nghiệm'));
-    gateBotChar.root.position.copy(gateBotSpot);
-    scene.add(gateBotChar.root);
-    const gateTestBot = {
-      id: 'gate_test_bot',
-      name: 'Bot Thử Nghiệm',
-      ...gateBotChar,
-      pos: gateBotSpot.clone(),
-      homePos: gateBotSpot.clone(),
-    };
-
     // Build 4 Autonomous Monk Bots with full-map A* pathfinding (can climb Grand Hall stairs cleanly!)
     const activeMarkers = roomMarkers;
     const findMarkerByCode = (code, fallbackIdx = 0) =>
@@ -4172,6 +4157,42 @@ export default function Temple3DScene({
         playerPosRef.current.z
       );
 
+      if (localThrownRef.current) {
+        const thrown = localThrownRef.current;
+        thrown.timer += dt;
+        if (thrown.phase === 'lift') {
+          const liftProgress = THREE.MathUtils.clamp(thrown.timer / 0.38, 0, 1);
+          const liftGround = getGroundHeightAt(thrown.startX, thrown.startZ);
+          player.position.set(thrown.startX, liftGround + Math.sin(liftProgress * Math.PI / 2) * 1.65, thrown.startZ);
+          if (liftProgress >= 1) {
+            thrown.phase = 'fly';
+            thrown.timer = 0;
+          }
+        } else if (thrown.phase === 'fly') {
+          const progress = THREE.MathUtils.clamp(thrown.timer / 0.72, 0, 1);
+          const x = THREE.MathUtils.lerp(thrown.startX, thrown.endX, progress);
+          const z = THREE.MathUtils.lerp(thrown.startZ, thrown.endZ, progress);
+          const ground = getGroundHeightAt(x, z);
+          playerPosRef.current.set(x, 0, z);
+          player.position.set(x, ground + Math.sin(progress * Math.PI) * 2.6 + (1 - progress) * 0.5, z);
+          if (progress >= 1) {
+            thrown.phase = 'stun';
+            thrown.timer = 0;
+          }
+        } else {
+          player.position.set(playerPosRef.current.x, getGroundHeightAt(playerPosRef.current.x, playerPosRef.current.z), playerPosRef.current.z);
+          stunStarsGroup.visible = true;
+          stunStarsGroup.rotation.y += dt * 5.2;
+          if (thrown.timer >= 2.4) {
+            stunStarsGroup.visible = false;
+            isStunnedRef.current = false;
+            localThrownRef.current = null;
+          }
+        }
+      } else {
+        stunStarsGroup.visible = false;
+      }
+
       // Update 4 Autonomous Monk Bots with A* pathfinding, obstacle avoidance & forward bow
       const nowMs = Date.now();
       const activePid = playerIdRef.current;
@@ -4463,77 +4484,20 @@ export default function Temple3DScene({
         camera.lookAt(lookTarget);
       }
 
-      // Gate Test Bot proximity detection ("Ném (N)") + lift -> throw arc -> 3s stun stars -> return to gate
-      const botDist = Math.hypot(
-        playerPosRef.current.x - gateTestBot.pos.x,
-        playerPosRef.current.z - gateTestBot.pos.z
-      );
-      const canThrowBot = !activeThrowRef.current && botDist < 2.6;
-      const nextNearBotId = canThrowBot ? gateTestBot.id : null;
-      if (nextNearBotId !== nearPlayerIdRef.current) {
-        nearPlayerIdRef.current = nextNearBotId;
-        onNearPlayerChangeRef.current(
-          canThrowBot ? { id: gateTestBot.id, name: gateTestBot.name } : null
-        );
-      }
-
-      if (activeThrowRef.current) {
-        const at = activeThrowRef.current;
-        at.timer += dt;
-        if (at.phase === 'lift') {
-          const liftY = player.position.y + 1.65;
-          gateTestBot.pos.set(player.position.x, liftY, player.position.z);
-          gateTestBot.root.position.set(player.position.x, liftY, player.position.z);
-          gateTestBot.root.rotation.y = player.rotation.y;
-          gateTestBot.stunStarsGroup.visible = false;
-          if (at.timer >= 0.45) {
-            at.phase = 'fly';
-            at.timer = 0;
-            at.startX = player.position.x;
-            at.startZ = player.position.z;
-          }
-        } else if (at.phase === 'fly') {
-          const t = Math.min(1, at.timer / 0.65);
-          const curX = THREE.MathUtils.lerp(at.startX, at.endX, t);
-          const curZ = THREE.MathUtils.lerp(at.startZ, at.endZ, t);
-          const groundY = getGroundHeightAt(curX, curZ);
-          const arcY = Math.sin(t * Math.PI) * 2.8 + (1 - t) * 1.65;
-          gateTestBot.pos.set(curX, groundY + arcY, curZ);
-          gateTestBot.root.position.copy(gateTestBot.pos);
-          gateTestBot.stunStarsGroup.visible = false;
-          if (t >= 1) {
-            at.phase = 'stun';
-            at.timer = 0;
-          }
-        } else if (at.phase === 'stun') {
-          const groundY = getGroundHeightAt(at.endX, at.endZ);
-          gateTestBot.pos.set(at.endX, groundY, at.endZ);
-          gateTestBot.root.position.copy(gateTestBot.pos);
-          gateTestBot.stunStarsGroup.visible = true;
-          gateTestBot.stunStarsGroup.rotation.y += dt * 5.2;
-          if (at.timer >= 3.0) {
-            gateTestBot.stunStarsGroup.visible = false;
-            activeThrowRef.current = null;
-          }
+      let closestRemote = null;
+      let closestRemoteDist = 2.6;
+      remotePlayersRef.current.forEach((remote, id) => {
+        if (remote.isStunned) return;
+        const dist = Math.hypot(playerPosRef.current.x - remote.root.position.x, playerPosRef.current.z - remote.root.position.z);
+        if (dist < closestRemoteDist) {
+          closestRemoteDist = dist;
+          closestRemote = { id, name: remote.name || 'Người chơi' };
         }
-      } else {
-        gateTestBot.stunStarsGroup.visible = false;
-        const dxHome = gateTestBot.homePos.x - gateTestBot.pos.x;
-        const dzHome = gateTestBot.homePos.z - gateTestBot.pos.z;
-        const distHome = Math.hypot(dxHome, dzHome);
-        if (distHome > 0.08) {
-          const step = Math.min(distHome, 2.8 * dt);
-          gateTestBot.pos.x += (dxHome / distHome) * step;
-          gateTestBot.pos.z += (dzHome / distHome) * step;
-          const groundY = getGroundHeightAt(gateTestBot.pos.x, gateTestBot.pos.z);
-          const walkBob = Math.abs(Math.sin(elapsed * 8)) * 0.04;
-          gateTestBot.root.position.set(gateTestBot.pos.x, groundY + walkBob, gateTestBot.pos.z);
-          gateTestBot.root.rotation.y = Math.atan2(-dxHome, -dzHome);
-        } else {
-          gateTestBot.pos.copy(gateTestBot.homePos);
-          gateTestBot.root.position.copy(gateTestBot.homePos);
-          gateTestBot.root.rotation.y = 0;
-        }
+      });
+      const nextNearPlayerId = closestRemote?.id || null;
+      if (nextNearPlayerId !== nearPlayerIdRef.current) {
+        nearPlayerIdRef.current = nextNearPlayerId;
+        onNearPlayerChangeRef.current(closestRemote);
       }
 
       remotePlayersRef.current.forEach((remote) => {
@@ -4601,24 +4565,24 @@ export default function Temple3DScene({
   useEffect(() => {
     if (!throwRequest || !throwRequest.seq || throwRequest.seq === lastThrowSeqRef.current) return;
     lastThrowSeqRef.current = throwRequest.seq;
-    if (activeThrowRef.current) return;
+    const targetId = String(throwRequest.targetId || '');
+    const target = remotePlayersRef.current.get(targetId);
+    const channel = onlineChannelRef.current;
+    if (!target || target.isStunned || !channel) return;
+    const targetDistance = Math.hypot(
+      playerPosRef.current.x - target.root.position.x,
+      playerPosRef.current.z - target.root.position.z
+    );
+    if (targetDistance > 3.2) return;
     const yaw = localPlayerRef.current?.rotation.y ?? lookYawRef.current;
     const dirX = -Math.sin(yaw);
     const dirZ = -Math.cos(yaw);
-    const startX = playerPosRef.current.x;
-    const startZ = playerPosRef.current.z;
-    const endX = THREE.MathUtils.clamp(startX + dirX * 10, -33.5, 33.5);
-    const endZ = THREE.MathUtils.clamp(startZ + dirZ * 10, -39.5, 42);
     throwAnimTimerRef.current = 0.7;
-    activeThrowRef.current = {
-      phase: 'lift',
-      timer: 0,
-      targetId: String(throwRequest.targetId || 'gate_test_bot'),
-      startX,
-      startZ,
-      endX,
-      endZ,
-    };
+    channel.send({
+      type: 'broadcast',
+      event: 'player-throw',
+      payload: { targetId, throwerId: String(playerIdRef.current), dirX, dirZ },
+    });
   }, [throwRequest]);
 
   useEffect(() => {
