@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.ios-glass {
+  background: rgba(255, 252, 245, 0.85);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+.ios-dark-glass {
+  background: rgba(24, 24, 27, 0.78);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+.celebration-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+}
+.celebration-particle {
+  position: absolute;
+  bottom: -3rem;
+  opacity: 0;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.35));
+  animation-name: celebration-float;
+  animation-timing-function: cubic-bezier(.15,.68,.35,1);
+  animation-fill-mode: forwards;
+}
+.celebration-balloons .celebration-particle:nth-child(3n) { animation-name: celebration-balloon; }
+.celebration-fireworks .celebration-particle:nth-child(3n) { animation-name: celebration-burst; }
+.celebration-confetti .celebration-particle { animation-name: celebration-fall; }
+@keyframes celebration-float {
+  0% { transform: translateY(0) rotate(0) scale(.4); opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translateY(-110vh) rotate(540deg) scale(1.2); opacity: 0; }
+}
+@keyframes celebration-balloon {
+  0% { transform: translateY(0) translateX(0) rotate(-8deg); opacity: 0; }
+  12% { opacity: 1; }
+  50% { transform: translateY(-55vh) translateX(22px) rotate(8deg); }
+  100% { transform: translateY(-112vh) translateX(-12px) rotate(-8deg); opacity: 0; }
+}
+@keyframes celebration-burst {
+  0% { transform: translateY(0) scale(.2); opacity: 0; }
+  18% { transform: translateY(-35vh) scale(1.25); opacity: 1; }
+  48% { transform: translateY(-42vh) scale(1.5) rotate(90deg); opacity: 1; }
+  100% { transform: translateY(-78vh) scale(.3) rotate(260deg); opacity: 0; }
+}
+@keyframes celebration-fall {
+  0% { transform: translateY(-112vh) rotate(0); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translateY(8vh) rotate(800deg); opacity: 0; }
+}
+
+@keyframes modal-spring-in {
+  0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes tab-fade-slide {
+  0% { opacity: 0; transform: translateX(10px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes cta-shimmer {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  60%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+
+@keyframes gentle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.animate-modal-in {
+  animation: modal-spring-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-tab-in {
+  animation: tab-fade-slide 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-cta-shimmer {
+  animation: cta-shimmer 2.8s ease-in-out infinite;
+}
+
+.animate-gentle-float {
+  animation: gentle-float 3.2s ease-in-out infinite;
+}
