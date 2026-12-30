@@ -161,6 +161,9 @@ export default function App() {
   const [prayPulse, setPrayPulse] = useState(0);
   const [pendingFortuneRoom, setPendingFortuneRoom] = useState(null);
   const [drawnFortune, setDrawnFortune] = useState(null);
+  const [fortunePhase, setFortunePhase] = useState('idle');
+  const [fortunePreview, setFortunePreview] = useState(null);
+  const fortuneDrawingRef = useRef(false);
   const [lixiResult, setLixiResult] = useState(null);
   const [celebration, setCelebration] = useState(null);
   const celebrationTimerRef = useRef(null);
@@ -398,14 +401,24 @@ export default function App() {
   }, [studioLoaded, placedObjects, sky]);
 
   const handleDrawFortune = async () => {
-    if (!pendingFortuneRoom || !currentUser) return;
-    const entry = await drawRoomFortune(currentUser.id, pendingFortuneRoom, fortunes);
+    if (!pendingFortuneRoom || !currentUser || fortuneDrawingRef.current) return;
+    fortuneDrawingRef.current = true;
+    const room = pendingFortuneRoom;
+    setFortunePhase('shake');
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    await pause(1350);
+    const entry = await drawRoomFortune(currentUser.id, room, fortunes);
+    setFortunePreview(entry);
+    setFortunePhase('pop');
+    await pause(700);
+    setFortunePhase('expand');
+    await pause(900);
     setUsers((prev) =>
       prev.map((u) =>
         u.id === currentUser.id
           ? {
               ...u,
-              completedRooms: [...new Set([...u.completedRooms, pendingFortuneRoom.id])],
+              completedRooms: [...new Set([...u.completedRooms, room.id])],
               fortunesReceived: [...u.fortunesReceived.filter((x) => x.roomCode !== entry.roomCode && x.roomId !== entry.roomId), entry],
             }
           : u
@@ -413,8 +426,9 @@ export default function App() {
     );
     setPendingFortuneRoom(null);
     setDrawnFortune(entry);
+    setFortunePhase('result');
+    fortuneDrawingRef.current = false;
     if (entry.offline) notify('Quẻ đã hiện nhưng chưa lưu được lên máy chủ.');
-    triggerCelebration(4800);
   };
 
   const allRoomsCompleted =
@@ -1013,16 +1027,21 @@ export default function App() {
       {/* Fortune Draw Prompt */}
       {pendingFortuneRoom && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
-          <div className="w-full max-w-xs ios-glass p-6 rounded-[28px] shadow-2xl border border-white/70 text-center space-y-4">
-            <Sparkles className="w-10 h-10 text-amber-600 mx-auto" />
+          <div className={`fortune-draw-panel w-full max-w-xs ios-glass p-6 rounded-[28px] shadow-2xl border border-white/70 text-center space-y-4 ${fortunePhase}`}>
+            <div className={`fortune-tube-stage ${fortunePhase}`} aria-hidden="true">
+              <div className="fortune-tube"><i /><i /><i /><i /><i /></div>
+              <div className="fortune-flying-slip" />
+            </div>
             <div>
               <h3 className="font-bold text-lg text-stone-900">Hộp Gieo Quẻ</h3>
               <p className="text-xs text-stone-600 mt-1">{pendingFortuneRoom.name}</p>
             </div>
+            {fortunePhase === 'expand' && fortunePreview && <div className="fortune-preview-card"><strong>{fortunePreview.title}</strong><span>{fortunePreview.content}</span></div>}
             <button
               type="button"
               onClick={handleDrawFortune}
-              className="w-full py-3 rounded-[18px] bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-lg active:scale-95 transition cursor-pointer"
+              disabled={fortunePhase !== 'idle'}
+              className="w-full py-3 rounded-[18px] bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-sm shadow-lg active:scale-95 transition cursor-pointer"
             >
               Xóc & Rút Quẻ
             </button>
@@ -1033,7 +1052,9 @@ export default function App() {
       {/* Drawn Fortune Result */}
       {drawnFortune && (
         <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
-          <div className="w-full max-w-sm ios-glass p-6 rounded-[28px] shadow-2xl border border-amber-300 space-y-3">
+          <div className="fortune-result-wrap">
+            <div className="fortune-firework-burst burst-one" aria-hidden="true" /><div className="fortune-firework-burst burst-two" aria-hidden="true" /><div className="fortune-firework-burst burst-three" aria-hidden="true" />
+          <div className="fortune-result-card w-full max-w-sm ios-glass p-6 rounded-[28px] shadow-2xl border border-amber-300 space-y-3">
             <div className="flex items-center justify-between">
               <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">
                 {drawnFortune.category}
@@ -1044,11 +1065,12 @@ export default function App() {
             <p className="text-sm text-stone-700 leading-relaxed">{drawnFortune.content}</p>
             <button
               type="button"
-              onClick={() => setDrawnFortune(null)}
+              onClick={() => { setDrawnFortune(null); setFortunePreview(null); setFortunePhase('idle'); }}
               className="w-full py-2.5 rounded-[18px] bg-stone-900 text-white font-semibold text-sm mt-2 cursor-pointer"
             >
               Cất Quẻ
             </button>
+          </div>
           </div>
         </div>
       )}

@@ -448,7 +448,7 @@ function createGrandImperialRoof(width, depth, imperialRoofMat, crimsonWoodMat, 
 }
 
 // Traditional lattice wooden window (seeThrough=true uses clear glass instead of opaque backing)
-function createTempleWindow(width, height, woodMat, withTetDecor = true, seeThrough = false) {
+function createTempleWindow(width, height, woodMat, withTetDecor = true, seeThrough = false, daylight = 1) {
   const win = new THREE.Group();
   const frameColor = new THREE.MeshStandardMaterial({ color: 0x3b150c, roughness: 0.55 });
   const backingMat = seeThrough
@@ -478,6 +478,24 @@ function createTempleWindow(width, height, woodMat, withTetDecor = true, seeThro
   const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, height + 0.14, 0.18), frameColor);
   rightBar.position.x = width / 2;
   win.add(topBar, botBar, leftBar, rightBar);
+
+  // Warm LED bulbs follow the scene's day/night cycle. Only decorated windows get the string.
+  if (withTetDecor) {
+    const ledGlow = 0.12 + (1 - daylight) * 0.82;
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0xffd56a, emissive: 0xffa927, emissiveIntensity: ledGlow, roughness: 0.3 });
+    const ledGeo = new THREE.SphereGeometry(0.035, 7, 6);
+    const bulbCount = Math.max(6, Math.floor(width * 5));
+    for (let i = 0; i < bulbCount; i++) {
+      const t = i / (bulbCount - 1);
+      const around = t < 0.25 ? [-width / 2 + t * 4 * width, height / 2 + 0.1]
+        : t < 0.5 ? [width / 2 + 0.1, height / 2 - (t - 0.25) * 4 * height]
+          : t < 0.75 ? [width / 2 - (t - 0.5) * 4 * width, -height / 2 - 0.1]
+            : [-width / 2 - 0.1, -height / 2 + (t - 0.75) * 4 * height];
+      const bulb = new THREE.Mesh(ledGeo, ledMat);
+      bulb.position.set(around[0], around[1], 0.14);
+      win.add(bulb);
+    }
+  }
 
   const bars = Math.max(3, Math.floor(width / 0.34));
   for (let i = 1; i < bars; i++) {
@@ -513,7 +531,7 @@ function createTempleWindow(width, height, woodMat, withTetDecor = true, seeThro
   return win;
 }
 
-function buildSideWallWithWindows(hallGroup, wx, baseY, D, H, wallT, winZs, winW, winH, winCenterY, wallMaterial, trimWoodMat, withTetDecor) {
+function buildSideWallWithWindows(hallGroup, wx, baseY, D, H, wallT, winZs, winW, winH, winCenterY, wallMaterial, trimWoodMat, withTetDecor, daylight = 1) {
   const sorted = [...winZs].sort((a, b) => a - b);
   const botH = Math.max(0.2, winCenterY - winH / 2 - baseY);
   const topStart = winCenterY + winH / 2;
@@ -542,7 +560,7 @@ function buildSideWallWithWindows(hallGroup, wx, baseY, D, H, wallT, winZs, winW
     lintel.receiveShadow = true;
     hallGroup.add(lintel);
 
-    const win = createTempleWindow(winW, winH, trimWoodMat, withTetDecor, true);
+    const win = createTempleWindow(winW, winH, trimWoodMat, withTetDecor, true, daylight);
     win.rotation.y = wx > 0 ? Math.PI / 2 : -Math.PI / 2;
     win.position.set(wx, winCenterY, wz);
     hallGroup.add(win);
@@ -1011,7 +1029,7 @@ function createLantern() {
 }
 
 // Detailed Peach (Hoa Đào) & Apricot (Hoa Mai) Trees with twisted woody branches, individual 5-petal flowers, stamen & green leaves (InstancedMesh for crisp 60fps)
-function createDetailedBlossomTree(x, z, type = 'mai', scale = 1) {
+function createDetailedBlossomTree(x, z, type = 'mai', scale = 1, daylight = 1) {
   const group = new THREE.Group();
   const isDao = type === 'dao';
 
@@ -1226,6 +1244,23 @@ function createDetailedBlossomTree(x, z, type = 'mai', scale = 1) {
   });
   leafInst.instanceMatrix.needsUpdate = true;
   group.add(leafInst);
+
+  // A restrained strand of warm fairy lights follows the outside of the canopy.
+  const ledMaterial = new THREE.MeshStandardMaterial({
+    color: isDao ? 0xffb5d2 : 0xffe18a,
+    emissive: isDao ? 0xff4f91 : 0xffb21d,
+    emissiveIntensity: 0.14 + (1 - daylight) * 0.9,
+    roughness: 0.28,
+  });
+  const ledGeometry = new THREE.SphereGeometry(0.045, 7, 6);
+  for (let i = 0; i < 28; i++) {
+    const t = i / 28;
+    const angle = t * Math.PI * 7;
+    const radius = 0.52 + 0.34 * Math.sin(t * Math.PI);
+    const bulb = new THREE.Mesh(ledGeometry, ledMaterial);
+    bulb.position.set(Math.cos(angle) * radius, 1.65 + t * 1.38, Math.sin(angle) * radius);
+    group.add(bulb);
+  }
 
   group.scale.setScalar(scale);
   group.position.set(x, 0, z);
@@ -2741,6 +2776,7 @@ export default function Temple3DScene({
       }
       remote.name = peer.name;
     };
+    const daylight = THREE.MathUtils.clamp(Math.sin(((sky.hour - 6) / 12) * Math.PI), 0, 1);
     const objectGroup = new THREE.Group();
     placedObjects.forEach((item) => {
       const root = new THREE.Group();
@@ -2760,6 +2796,14 @@ export default function Temple3DScene({
         for (let i = 0; i < 9; i++) {
           const a = i * Math.PI * 2 / 9;
           add(new THREE.SphereGeometry(0.13, 8, 6), flower, Math.cos(a) * 0.72, 2.5 + Math.sin(a * 2) * 0.35, Math.sin(a) * 0.72, { emissive: flower, emissiveIntensity: 0.12 });
+        }
+        const ledMat = new THREE.MeshStandardMaterial({ color: 0xffe9a6, emissive: 0xffb21d, emissiveIntensity: 0.14 + (1 - daylight) * 0.9, roughness: 0.25 });
+        const ledGeo = new THREE.SphereGeometry(0.045, 7, 6);
+        for (let i = 0; i < 16; i++) {
+          const a = i * Math.PI * 2 / 16;
+          const bulb = new THREE.Mesh(ledGeo, ledMat);
+          bulb.position.set(Math.cos(a) * 0.84, 2.1 + Math.sin(a * 2) * 0.38, Math.sin(a) * 0.84);
+          root.add(bulb);
         }
       } else if (item.type === 'lantern') {
         add(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 12), 0xd92332, 0, 0, 0, { emissive: 0x8b1118, emissiveIntensity: 0.3 });
@@ -2788,7 +2832,6 @@ export default function Temple3DScene({
       objectGroup.add(root);
     });
     scene.add(objectGroup);
-    const daylight = THREE.MathUtils.clamp(Math.sin(((sky.hour - 6) / 12) * Math.PI), 0, 1);
     const skyColor = new THREE.Color().lerpColors(new THREE.Color(0x071326), new THREE.Color(0xdbe2d5), daylight);
     scene.background = skyColor;
     scene.fog = new THREE.FogExp2(skyColor, daylight > 0.15 ? 0.0052 : 0.0028);
@@ -3142,7 +3185,7 @@ export default function Temple3DScene({
       { x: 26, z: 14, type: 'dao', scale: 0.94 },
     ];
     treePlacements.forEach((tp) => {
-      scene.add(createDetailedBlossomTree(tp.x, tp.z, tp.type, tp.scale));
+      scene.add(createDetailedBlossomTree(tp.x, tp.z, tp.type, tp.scale, daylight));
       addBoxCollider(tp.x, tp.z, 0.85, 0.85);
     });
 
@@ -3318,7 +3361,7 @@ export default function Temple3DScene({
         // Side Walls with real see-through lattice windows
         [-1, 1].forEach((side) => {
           const wx = side * (W / 2 - wallT / 2);
-          buildSideWallWithWindows(hallGroup, wx, platformH, D, H, wallT, [-D * 0.25, D * 0.25], 2.4, 2.0, platformH + 2.6, crimsonWoodMat, crimsonWoodMat, true);
+          buildSideWallWithWindows(hallGroup, wx, platformH, D, H, wallT, [-D * 0.25, D * 0.25], 2.4, 2.0, platformH + 2.6, crimsonWoodMat, crimsonWoodMat, true, daylight);
           addBoxCollider(room.x + wx, room.z, wallT, D);
         });
 
@@ -3353,7 +3396,7 @@ export default function Temple3DScene({
           addBoxCollider(room.x + outerPierX, room.z + D / 2 - wallT / 2, outerWallW, wallT);
 
           if (outerWallW >= 2.2) {
-            const fWin = createTempleWindow(Math.min(2.2, outerWallW - 0.6), 2.1, crimsonWoodMat, false);
+            const fWin = createTempleWindow(Math.min(2.2, outerWallW - 0.6), 2.1, crimsonWoodMat, false, false, daylight);
             fWin.position.set(outerPierX, platformH + 2.5, D / 2 + 0.08);
             hallGroup.add(fWin);
           }
@@ -3689,7 +3732,7 @@ export default function Temple3DScene({
 
         [-1, 1].forEach((side) => {
           const wx = side * (W / 2 - wallT / 2);
-          buildSideWallWithWindows(hallGroup, wx, 0.24, D, H, wallT, [-D * 0.22, D * 0.22], 2.0, 1.55, 2.35, wallMat, woodMat, true);
+          buildSideWallWithWindows(hallGroup, wx, 0.24, D, H, wallT, [-D * 0.22, D * 0.22], 2.0, 1.55, 2.35, wallMat, woodMat, true, daylight);
           addBoxCollider(room.x + wx, room.z, wallT, D);
         });
 
@@ -3703,7 +3746,7 @@ export default function Temple3DScene({
           addBoxCollider(room.x + panelX, room.z + D / 2 - wallT / 2, sideFrontW, wallT);
 
           if (sideFrontW >= 2.2) {
-            const fWin = createTempleWindow(Math.min(2.1, sideFrontW - 0.8), 1.55, woodMat, true);
+            const fWin = createTempleWindow(Math.min(2.1, sideFrontW - 0.8), 1.55, woodMat, true, false, daylight);
             fWin.position.set(panelX, 2.35, D / 2 + 0.05);
             hallGroup.add(fWin);
           }
