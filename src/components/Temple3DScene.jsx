@@ -2496,7 +2496,6 @@ export default function Temple3DScene({
   onMapPlace = () => {},
   throwRequest = null,
   onNearPlayerChange = () => {},
-  lookDeltaRef = null,
   isGameplayActive,
 }) {
   const containerRef = useRef(null);
@@ -2799,6 +2798,7 @@ export default function Temple3DScene({
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.domElement.style.touchAction = 'none';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
@@ -3991,7 +3991,44 @@ export default function Temple3DScene({
       }
     };
 
+    let lookTouchId = null;
+    let lastTouchX = null;
+    let lastTouchY = null;
+    const isTouchControl = (target) => target instanceof Element && Boolean(target.closest('button, input, select, textarea, form, .touch-none, [data-no-camera-look]'));
+    const handleTouchStart = (event) => {
+      if (!gameplayActiveRef.current || isAdminEditingRef.current || lookTouchId !== null || isTouchControl(event.target)) return;
+      const touch = Array.from(event.changedTouches).find((item) => item.clientX >= window.innerWidth * 0.45);
+      if (!touch) return;
+      lookTouchId = touch.identifier;
+      lastTouchX = touch.clientX;
+      lastTouchY = touch.clientY;
+    };
+    const handleTouchMove = (event) => {
+      if (!gameplayActiveRef.current || isAdminEditingRef.current || lookTouchId === null) return;
+      const touch = Array.from(event.touches).find((item) => item.identifier === lookTouchId);
+      if (!touch) return;
+      const dx = touch.clientX - lastTouchX;
+      const dy = touch.clientY - lastTouchY;
+      lookYawRef.current -= dx * 0.0055;
+      lookPitchRef.current = THREE.MathUtils.clamp(lookPitchRef.current - dy * 0.004, -0.25, 0.72);
+      lastTouchX = touch.clientX;
+      lastTouchY = touch.clientY;
+    };
+    const handleTouchEnd = (event) => {
+      if (lookTouchId === null) return;
+      const ended = Array.from(event.changedTouches).some((item) => item.identifier === lookTouchId);
+      if (ended) {
+        lookTouchId = null;
+        lastTouchX = null;
+        lastTouchY = null;
+      }
+    };
+
     window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
     const keys = {};
     const handleKeyDown = (e) => {
@@ -4032,13 +4069,6 @@ export default function Temple3DScene({
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
       elapsed += dt;
-
-      if (lookDeltaRef?.current) {
-        lookYawRef.current -= lookDeltaRef.current.x * 0.0055;
-        lookPitchRef.current = THREE.MathUtils.clamp(lookPitchRef.current - lookDeltaRef.current.y * 0.004, -0.25, 0.72);
-        lookDeltaRef.current.x = 0;
-        lookDeltaRef.current.y = 0;
-      }
 
       let strafe = moveVecRef.current?.x || 0;
       let forward = -(moveVecRef.current?.y || 0);
@@ -4521,6 +4551,10 @@ export default function Temple3DScene({
       renderer.domElement.removeEventListener('pointerup', finishObjectDrag);
       window.removeEventListener('pointerdown', requestLockIfNeeded);
       window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('touchcancel', handleTouchEnd);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('resize', handleResize);
@@ -4537,7 +4571,7 @@ export default function Temple3DScene({
       });
       renderer.dispose();
     };
-  }, [rooms, avatarStyle, moveVecRef, lookDeltaRef, sky, placedObjects, statueFaces]);
+  }, [rooms, avatarStyle, moveVecRef, sky, placedObjects, statueFaces]);
 
   useEffect(() => {
     if (!throwRequest || !throwRequest.seq || throwRequest.seq === lastThrowSeqRef.current) return;

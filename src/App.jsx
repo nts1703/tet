@@ -12,7 +12,6 @@ import {
 import Temple3DScene from './components/Temple3DScene';
 import CharacterPreview3D from './components/CharacterPreview3D';
 import IOSJoystick from './components/IOSJoystick';
-import IOSLookPad from './components/IOSLookPad';
 import AdminPanel from './components/AdminPanel';
 import { INITIAL_FORTUNES, INITIAL_ROOMS, INITIAL_SETTINGS, INITIAL_USERS } from './data/seedData';
 import { isSupabaseConfigured } from './lib/supabaseClient';
@@ -183,7 +182,6 @@ export default function App() {
   const [showBag, setShowBag] = useState(false);
 
   const moveVecRef = useRef({ x: 0, y: 0 });
-  const lookDeltaRef = useRef({ x: 0, y: 0 });
   const playStartAtRef = useRef(null);
   const triggerCelebration = (duration) => {
     if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
@@ -427,7 +425,6 @@ export default function App() {
           currentPlayerName={currentUser?.characterName || 'Người chơi'}
           isPlayerOnline={Boolean(currentUser && isEnteredGame)}
           moveVecRef={moveVecRef}
-          lookDeltaRef={lookDeltaRef}
           onNearRoomChange={setNearRoom}
           onInsideRoomChange={setInsideRoom}
           throwRequest={throwRequest}
@@ -907,10 +904,6 @@ export default function App() {
         <div className="fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between gap-3 pointer-events-none">
           <div className="pointer-events-auto">
             <IOSJoystick moveVecRef={moveVecRef} />
-          </div>
-
-          <div className="pointer-events-auto fixed right-4 top-1/2 -translate-y-1/2 md:hidden">
-            <IOSLookPad lookDeltaRef={lookDeltaRef} />
           </div>
 
           <div className="flex flex-col items-end gap-2.5 pointer-events-auto">
