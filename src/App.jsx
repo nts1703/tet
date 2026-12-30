@@ -1107,7 +1107,7 @@ export default function App() {
             });
           }}
           onDeleteUserLixi={(id) => {
-            setUsers((prev) => prev.map((u) => u.id === id ? { ...u, hasClaimedLixi: true, lixiAmount: 0 } : u));
+            setUsers((prev) => prev.map((u) => u.id === id ? { ...u, hasClaimedLixi: false, lixiAmount: 0 } : u));
             adminDeleteUserLixi(id).then((updated) => {
               if (updated) setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
             });

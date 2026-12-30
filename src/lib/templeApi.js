@@ -321,12 +321,11 @@ export async function adminSetUserLixi(id, amount) {
 }
 export async function adminDeleteUserLixi(id) {
   if (!isSupabaseConfigured) {
-    updateLocalUser(id, { hasClaimedLixi: true, lixiAmount: 0 });
+    updateLocalUser(id, { hasClaimedLixi: false, lixiAmount: 0 });
     return getLocalUsers().find((user) => user.id === id) || null;
   }
   try {
-    // Keep has_claimed_lixi=true after revocation so this phone cannot draw a second prize.
-    const { data, error } = await requireClient().from('users').update({ has_claimed_lixi: true, lixi_amount: 0, updated_at: new Date().toISOString() }).eq('id', id).select().single();
+    const { data, error } = await requireClient().from('users').update({ has_claimed_lixi: false, lixi_amount: 0, updated_at: new Date().toISOString() }).eq('id', id).select().single();
     if (error) throw error;
     return userFromRow(data);
   } catch (error) { logFallback('Admin lixi revocation failed', error); return null; }

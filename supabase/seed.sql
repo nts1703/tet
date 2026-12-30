@@ -14,7 +14,17 @@ insert into public.fortunes(id,title,category,content,weight,is_active) values
 ('f2','Quý Nhân Phù Trợ','Công danh','Gặp thời cơ bứt phá, có người nâng đỡ đúng lúc. Nên tập trung một mục tiêu cốt lõi.',20,true),
 ('f3','Bình An Như Ý','Bình an','Tâm an vạn sự an, gia đạo thuận hòa, sức khỏe dồi dào suốt bốn mùa.',25,true),
 ('f4','Cẩn Trọng Chi Tiêu','Nhắc nhở','Có lộc nhưng dễ vung tay quá trán đầu năm; lập quỹ tiết kiệm sớm để tránh tiêu hoang.',20,true),
-('f5','Kiên Trì Hái Quả','Định hướng','Những nỗ lực âm thầm thời gian qua sắp tới ngày thu hoạch, đừng bỏ cuộc giữa chừng.',20,true)
+('f5','Kiên Trì Hái Quả','Định hướng','Những nỗ lực âm thầm thời gian qua sắp tới ngày thu hoạch, đừng bỏ cuộc giữa chừng.',20,true),
+('f6','Thoát Ế Thành Công','Tình duyên','Ra đường nhớ chải tóc gọn gàng, năm nay duyên tới bất ngờ không kịp trở tay đâu nhé!',15,true),
+('f7','Ngủ Ngon Không Lo Deadline','Bình an','Công việc trôi chảy bất ngờ, sếp khen, đồng nghiệp quý, tối về kê cao gối ngủ ngon.',15,true),
+('f8','Ví Dày Bất Ngờ','Tài lộc','Tiền cũ chưa tiêu hết tiền mới đã gõ cửa, nhớ đừng cho bạn thân vay lúc nửa đêm.',15,true),
+('f9','Cười Nhiều Trẻ Lâu','Sức khỏe','Năm nay bớt cau có, bớt thức khuya lướt điện thoại; ăn no ngủ kỹ tự khắc phúc lộc đầy nhà.',15,true),
+('f10','Ăn Mãi Không Béo','Hài hước','Bánh chưng, thịt kho tàu cứ ăn thoải mái, lộc đầu năm giúp dáng vẫn thon gọn như hoa.',15,true),
+('f11','Trúng Mánh Đầu Xuân','Tài lộc','Bốc thăm hay chơi mini-game đầu năm đều có duyên trúng thưởng, nhớ chia lộc cho người bên cạnh.',12,true),
+('f12','Bình Tĩnh Trước Drama','Nhắc nhở','Gặp chuyện ồn ào cứ mỉm cười cho qua, giữ tâm thanh tịnh tự khắc gặp toàn điều lành.',15,true),
+('f13','Đi Xa Gặp May','Xuất hành','Năm nay có nhiều chuyến đi đáng nhớ, đi đến đâu cũng gặp người tốt và cảnh đẹp.',15,true),
+('f14','Thăng Tiến Vù Vù','Công danh','Ý tưởng táo bạo của bạn sắp được công nhận, chuẩn bị tinh thần nhận thưởng lớn nhé.',15,true),
+('f15','Gia Đạo Rộn Tiếng Cười','Gia đình','Người thân hòa thuận, sum vầy ấm áp, mọi hiểu lầm cũ đều hóa giải nhẹ nhàng.',18,true)
 on conflict do nothing;
 
 insert into public.users(id,phone,character_name,avatar_style,is_preloaded,approval_status,is_profile_completed,completed_rooms,has_claimed_lixi,lixi_amount) values
