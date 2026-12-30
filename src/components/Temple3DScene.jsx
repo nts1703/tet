@@ -893,6 +893,170 @@ function createGuanyinStatue(scale = 1) {
   return group;
 }
 
+// Compact koi pond and white Guanyin feature near the inside-left corner of Tam Quan.
+// The moving water uses a small grid and the fish share one instanced mesh to keep draw calls low.
+function createGuanyinKoiPond(isNight, stoneTexture) {
+  const group = new THREE.Group();
+  group.position.set(-17.5, 0, 34);
+
+  const rockMat = new THREE.MeshStandardMaterial({
+    map: stoneTexture,
+    color: 0x77746c,
+    roughness: 0.96,
+  });
+  const darkRockMat = new THREE.MeshStandardMaterial({ color: 0x393b3b, roughness: 1 });
+  const ledgeMat = new THREE.MeshStandardMaterial({ color: 0x827d72, roughness: 0.92 });
+  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+
+  const caveWall = new THREE.Mesh(new THREE.BoxGeometry(1.35, 5.1, 7.5), rockMat);
+  caveWall.position.set(-4.55, 2.55, 0);
+  group.add(caveWall);
+  const caveOpening = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.9, 3.9), darkRockMat);
+  caveOpening.position.set(-3.84, 2.5, 0);
+  group.add(caveOpening);
+
+  [
+    [-4.65, 4.85, -3.4, 1.35, 1.2, 1.15], [-4.55, 4.55, 3.2, 1.35, 1.4, 1.25],
+    [-4.45, 1.2, -3.65, 1.25, 1.35, 1.1], [-4.4, 1.05, 3.55, 1.3, 1.25, 1.15],
+    [-4.9, 3.2, -4.1, 1.15, 1.75, 1.15], [-4.85, 3.45, 4.0, 1.2, 1.65, 1.15],
+    [-4.15, 0.45, 0, 2.35, 0.5, 4.25],
+  ].forEach(([x, y, z, sx, sy, sz], i) => {
+    const rock = new THREE.Mesh(rockGeo, i === 6 ? ledgeMat : rockMat);
+    rock.position.set(x, y, z);
+    rock.scale.set(sx, sy, sz);
+    group.add(rock);
+  });
+
+  const statue = createGuanyinStatue(1.12);
+  statue.position.set(-4.15, 0.7, 0);
+  statue.rotation.y = Math.PI / 2;
+  statue.traverse((node) => {
+    if (!node.isMesh || !node.material?.color) return;
+    node.material.color.set(0xf0eee7);
+    node.material.metalness = 0.02;
+    node.material.roughness = 0.76;
+    node.castShadow = false;
+    node.receiveShadow = false;
+  });
+  group.add(statue);
+
+  const waterWidth = 10.4;
+  const waterDepth = 7.1;
+  const waterCenterX = 1.75;
+  const waterGeometry = new THREE.PlaneGeometry(waterWidth, waterDepth, 14, 10);
+  const waterBasePositions = waterGeometry.attributes.position.array.slice();
+  const waterMaterial = new THREE.MeshStandardMaterial({
+    color: 0x17494b,
+    roughness: 0.24,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.92,
+  });
+  const water = new THREE.Mesh(waterGeometry, waterMaterial);
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(waterCenterX, 0.28, 0);
+  water.receiveShadow = false;
+  group.add(water);
+
+  const shoreRockPositions = [
+    [-3.4, 0.34, -3.45, 0.72], [-1.8, 0.33, -3.65, 0.66], [0.2, 0.34, -3.7, 0.7],
+    [2.4, 0.34, -3.65, 0.68], [4.5, 0.34, -3.45, 0.74], [6.5, 0.34, -2.8, 0.72],
+    [-3.4, 0.34, 3.4, 0.72], [-1.1, 0.33, 3.65, 0.68], [1.4, 0.34, 3.65, 0.72],
+    [4.0, 0.34, 3.45, 0.76], [6.4, 0.34, 2.8, 0.7],
+  ];
+  shoreRockPositions.forEach(([x, y, z, scale]) => {
+    const rock = new THREE.Mesh(rockGeo, rockMat);
+    rock.position.set(x, y, z);
+    rock.scale.set(scale * 1.18, scale * 0.7, scale);
+    group.add(rock);
+  });
+
+  const steppingStoneMat = new THREE.MeshStandardMaterial({ color: 0x888479, roughness: 0.94 });
+  [
+    [-0.7, 0.55, -0.8, 1.05, 0.45, 0.9], [1.35, 0.48, 0.65, 0.95, 0.4, 0.82],
+    [3.55, 0.52, -0.35, 1.0, 0.44, 0.86], [5.35, 0.48, 1.15, 0.82, 0.38, 0.78],
+  ].forEach(([x, y, z, sx, sy, sz]) => {
+    const stone = new THREE.Mesh(rockGeo, steppingStoneMat);
+    stone.position.set(x, y, z);
+    stone.scale.set(sx, sy, sz);
+    group.add(stone);
+  });
+
+  const fishShape = new THREE.Shape();
+  fishShape.moveTo(0.58, 0);
+  fishShape.quadraticCurveTo(0.37, 0.2, 0.08, 0.18);
+  fishShape.quadraticCurveTo(-0.27, 0.14, -0.5, 0.07);
+  fishShape.lineTo(-0.88, 0.3);
+  fishShape.lineTo(-0.78, 0);
+  fishShape.lineTo(-0.88, -0.3);
+  fishShape.lineTo(-0.5, -0.07);
+  fishShape.quadraticCurveTo(-0.24, -0.19, 0.1, -0.17);
+  fishShape.quadraticCurveTo(0.4, -0.14, 0.58, 0);
+  const fishGeometry = new THREE.ShapeGeometry(fishShape, 1);
+  const fishMaterial = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.58 });
+  const fishCount = 10;
+  const fishInstances = new THREE.InstancedMesh(fishGeometry, fishMaterial, fishCount);
+  const fishColors = [0xe66b34, 0xf1eee2, 0xd94332, 0xe1a62b, 0xf0eee7, 0xb9352b, 0xd9782e, 0xf4f0df, 0xe9a42a, 0xb83b2f];
+  const fishData = [];
+  for (let i = 0; i < fishCount; i++) {
+    fishInstances.setColorAt(i, new THREE.Color(fishColors[i]));
+    fishData.push({
+      phase: (i / fishCount) * Math.PI * 2,
+      speed: 0.28 + (i % 4) * 0.035,
+      radiusX: 3.45 + (i % 3) * 0.48,
+      radiusZ: 1.75 + (i % 4) * 0.24,
+      size: 0.48 + (i % 3) * 0.08,
+    });
+  }
+  fishInstances.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(fishInstances);
+
+  if (isNight) {
+    const pondGlow = new THREE.PointLight(0xffd29a, 0.72, 10, 2);
+    pondGlow.position.set(-2.9, 3.25, 0.8);
+    group.add(pondGlow);
+    const lamp = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffd99a })
+    );
+    lamp.position.set(-2.9, 3.25, 0.8);
+    group.add(lamp);
+  }
+
+  const fishTransform = new THREE.Object3D();
+  const baseFishRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const yawRotation = new THREE.Quaternion();
+  const unitUp = new THREE.Vector3(0, 1, 0);
+  const update = (time) => {
+    const waterPositions = waterGeometry.attributes.position.array;
+    for (let i = 0; i < waterPositions.length; i += 3) {
+      const x = waterBasePositions[i];
+      const z = waterBasePositions[i + 1];
+      waterPositions[i + 2] = 0.018 * Math.sin(x * 1.15 + time * 1.1) + 0.012 * Math.cos(z * 1.55 - time * 0.85);
+    }
+    waterGeometry.attributes.position.needsUpdate = true;
+    waterGeometry.computeVertexNormals();
+
+    fishData.forEach((fish, i) => {
+      const angle = fish.phase + time * fish.speed;
+      const x = waterCenterX + Math.cos(angle) * fish.radiusX;
+      const z = Math.sin(angle) * fish.radiusZ;
+      const dx = -Math.sin(angle) * fish.radiusX;
+      const dz = Math.cos(angle) * fish.radiusZ;
+      fishTransform.position.set(x, 0.43 + Math.sin(angle * 2 + i) * 0.025, z);
+      yawRotation.setFromAxisAngle(unitUp, Math.atan2(-dz, dx));
+      fishTransform.quaternion.copy(yawRotation).multiply(baseFishRotation);
+      fishTransform.scale.setScalar(fish.size);
+      fishTransform.updateMatrix();
+      fishInstances.setMatrixAt(i, fishTransform.matrix);
+    });
+    fishInstances.instanceMatrix.needsUpdate = true;
+  };
+
+  update(0);
+  return { group, update };
+}
+
 // Hong Hai Nhi / Thien Tai Dong Tu Statue (Tượng Hồng Hài Nhi / Thiện Tài Đồng Tử chắp tay hầu cận Quan Âm)
 function createHongHaiNhiStatue(scale = 1) {
   const group = new THREE.Group();
@@ -3159,6 +3323,7 @@ export default function Temple3DScene({
     const stoneStepMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.72 });
 
     const lanterns = [];
+    const koiPondAnimations = [];
 
     // Perimeter temple courtyard walls enclosing X in [-35.5, 35.5], Z in [-42, 40]
     const wallThickness = 0.95;
@@ -3265,6 +3430,13 @@ export default function Temple3DScene({
       scene.add(createDetailedBlossomTree(tp.x, tp.z, tp.type, tp.scale, daylight));
       addBoxCollider(tp.x, tp.z, 0.85, 0.85);
     });
+
+    // Pond sits just inside the left side of the main gate and stays clear of the central walkway.
+    const koiPond = createGuanyinKoiPond(isNight, stoneTex);
+    scene.add(koiPond.group);
+    koiPondAnimations.push(koiPond);
+    addBoxCollider(-15.75, 34, 10.8, 7.6);
+    addBoxCollider(-21.6, 34, 4.4, 7.6);
 
     // Build Temple Halls (both standard halls and the Grand Raised Main Hall inspired by Images 1 & 2)
     const roomMarkers = [];
@@ -4528,6 +4700,7 @@ export default function Temple3DScene({
       auroraMaterials.forEach((mat) => {
         mat.uniforms.uTime.value = elapsed;
       });
+      koiPondAnimations.forEach((pond) => pond.update(elapsed));
 
       particles.forEach((pt) => {
         if (!pt.active) return;
