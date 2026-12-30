@@ -526,14 +526,19 @@ export default function App() {
               type="button"
               onClick={() => {
                 endPlaySession();
-                setCurrentUserId(null);
                 setIsEnteredGame(false);
-                setPhoneInput('');
+                setLobbyTab('config');
+                setShowBag(false);
+                setDrawnFortune(null);
+                setPendingFortuneRoom(null);
+                setLixiResult(null);
               }}
-              className="ios-glass p-2 rounded-[18px] shadow-lg border border-white/60 text-stone-700 active:scale-95 transition cursor-pointer"
-              title="Đăng xuất"
+              className="ios-glass px-3 py-2 rounded-[18px] shadow-lg border border-white/60 text-xs font-semibold text-stone-700 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
+              title="Thoát game về chỉnh sửa nhân vật"
+              aria-label="Thoát game về chỉnh sửa nhân vật"
             >
               <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Thoát game</span>
             </button>
           )}
         </div>
