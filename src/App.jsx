@@ -311,8 +311,7 @@ export default function App() {
     }
     if (loginStep === 'setup') {
       const phone = loginPendingUser?.phone || phoneInput.trim();
-      if (loginPassword.length < 6) { setAuthError('Mật khẩu cần ít nhất 6 ký tự.'); return; }
-      if (!/\d/.test(loginPassword)) { setAuthError('Mật khẩu cần có ít nhất 1 chữ số.'); return; }
+      if (!loginPassword) { setAuthError('Nhập mật khẩu mới để tiếp tục.'); return; }
       setAuthBusy(true);
       const created = await createUserPassword({ phone, username: phone, password: loginPassword, existingUser: loginPendingUser, registrationMode: settings.registrationMode });
       setAuthBusy(false);
@@ -357,10 +356,9 @@ export default function App() {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
-    if (changedPassword.length < 6) { notify('Mật khẩu cần ít nhất 6 ký tự.'); return; }
-    if (!/\d/.test(changedPassword)) { notify('Mật khẩu cần có ít nhất 1 chữ số.'); return; }
+    if (!changedPassword) { notify('Nhập mật khẩu mới để tiếp tục.'); return; }
     if (changedPassword !== changedPasswordConfirm) { notify('Hai ô mật khẩu chưa khớp nhau.'); return; }
-    const result = await changeCurrentUserPassword(changedPassword);
+    const result = await changeCurrentUserPassword(currentUser.phone, changedPassword);
     if (result.error) { notify(result.error); return; }
     setChangedPassword('');
     setChangedPasswordConfirm('');
@@ -654,8 +652,8 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
           <form onSubmit={handleChangePassword} className="w-full max-w-sm ios-glass p-6 rounded-[28px] shadow-2xl border border-white/70 space-y-3">
             <h2 className="text-lg font-bold text-stone-900">Đổi mật khẩu</h2>
-            <input type="password" required minLength={6} autoComplete="new-password" value={changedPassword} onChange={(e) => setChangedPassword(e.target.value)} placeholder="Mật khẩu mới (ít nhất 8 ký tự)" className="w-full px-4 py-3 rounded-xl bg-white border border-stone-200 text-sm" />
-            <input type="password" required minLength={6} autoComplete="new-password" value={changedPasswordConfirm} onChange={(e) => setChangedPasswordConfirm(e.target.value)} placeholder="Nhập lại mật khẩu mới" className="w-full px-4 py-3 rounded-xl bg-white border border-stone-200 text-sm" />
+            <input type="password" required autoComplete="new-password" value={changedPassword} onChange={(e) => setChangedPassword(e.target.value)} placeholder="Mật khẩu mới" className="w-full px-4 py-3 rounded-xl bg-white border border-stone-200 text-sm" />
+            <input type="password" required autoComplete="new-password" value={changedPasswordConfirm} onChange={(e) => setChangedPasswordConfirm(e.target.value)} placeholder="Nhập lại mật khẩu mới" className="w-full px-4 py-3 rounded-xl bg-white border border-stone-200 text-sm" />
             <div className="flex gap-2"><button type="button" onClick={() => setShowPasswordChange(false)} className="flex-1 py-2.5 rounded-xl bg-stone-200 text-stone-800 text-sm font-semibold">Hủy</button><button type="submit" className="flex-1 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-semibold">Lưu mật khẩu</button></div>
           </form>
         </div>
@@ -675,7 +673,7 @@ export default function App() {
               </p>
             </div>
             {loginStep === 'identifier' && <input type="text" inputMode="text" autoCapitalize="none" autoCorrect="off" required autoFocus value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} placeholder="Số điện thoại hoặc tên đăng nhập" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />}
-            {loginStep === 'setup' && <input type="password" required minLength={6} autoComplete="new-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Tạo mật khẩu (ít nhất 6 ký tự, có 1 chữ số)" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />}
+            {loginStep === 'setup' && <input type="password" required autoComplete="new-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Tạo mật khẩu mới" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />}
             {loginStep === 'password' && <input type="password" required autoFocus autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Mật khẩu" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />}
             {authError && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-left text-xs text-rose-700">{authError}</p>}
             <button type="submit" disabled={authBusy} className="w-full py-3 rounded-[18px] bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-sm shadow-lg active:scale-[0.98] transition cursor-pointer">
