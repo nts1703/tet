@@ -386,6 +386,7 @@ export default function AdminPanel({
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-stone-900">{u.phone}</span>
                         {u.username && <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-xs">@{u.username}</span>}
+                        <span title="Supabase Auth không cho admin đọc lại mật khẩu gốc." className={`px-2 py-0.5 rounded-full text-xs ${u.authUserId ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>Mật khẩu: {u.authUserId ? '••••••' : 'Chưa đặt'}</span>
                         <span className="text-xs text-stone-600">
                           • {u.characterName || 'Chưa đặt tên nhân vật'}
                         </span>

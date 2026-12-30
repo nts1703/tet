@@ -682,7 +682,7 @@ export default function App() {
             {loginStep !== 'identifier' && <button type="button" onClick={() => { setLoginStep('identifier'); setLoginPendingUser(null); setLoginPassword(''); setAuthError(''); }} className="w-full py-1 text-xs text-stone-600">Quay lại</button>}
             <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-3 text-left text-[11px] text-stone-700 space-y-1">
               <p className="font-bold text-amber-900">📜 Thể lệ &amp; Hướng dẫn nhanh</p>
-              <p>• <b>Bước 1:</b> Nhập SĐT để tạo nhân vật &amp; chọn trang phục.</p>
+              <p>• <b>Bước 1:</b> Nhập SĐT hoặc tên đăng nhập để vào tài khoản.</p>
               <p>• <b>Bước 2:</b> Di chuyển vào các gian thờ, bấm <b>Thắp hương</b> &amp; <b>Gieo quẻ</b>.</p>
               <p>• <b>Bước 3:</b> Hoàn thành hết các gian để mở <b>Lì xì đầu năm</b>!</p>
             </div>
