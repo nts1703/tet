@@ -5,4 +5,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabaseEnabled = import.meta.env.VITE_ENABLE_SUPABASE !== 'false';
 
 export const isSupabaseConfigured = Boolean(supabaseEnabled && supabaseUrl && supabaseAnonKey);
-export const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null;
+export const supabase = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'temple-public-data' },
+}) : null;
+export const supabaseAuth = isSupabaseConfigured ? createClient(supabaseUrl, supabaseAnonKey) : null;

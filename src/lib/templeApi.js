@@ -1,5 +1,5 @@
 import { INITIAL_FORTUNES, INITIAL_ROOMS, INITIAL_SETTINGS, INITIAL_USERS } from '../data/seedData';
-import { isSupabaseConfigured, supabase } from './supabaseClient';
+import { isSupabaseConfigured, supabase, supabaseAuth } from './supabaseClient';
 
 const getLocalRoles = () => {
   try { return JSON.parse(localStorage.getItem('temple-user-roles') || '{}'); } catch { return {}; }
@@ -92,6 +92,7 @@ const logFallback = (label, error, retry) => {
   publishSyncState({ mode: 'error', retryable: Boolean(pendingSyncRetry), message: `Chưa lưu được lên máy chủ: ${label}. Dữ liệu đang hiển thị có thể chỉ nằm trên thiết bị này.` });
 };
 const requireClient = () => { if (!isSupabaseConfigured) throw new Error('Supabase env is not configured'); return supabase; };
+const requireAuthClient = () => { if (!isSupabaseConfigured) throw new Error('Supabase env is not configured'); return supabaseAuth; };
 
 export async function fetchInitialGameData() {
   if (!isSupabaseConfigured) {
@@ -155,11 +156,12 @@ export async function loginWithPassword(user, password) {
   if (!isSupabaseConfigured) return { error: 'Đăng nhập bằng mật khẩu cần kết nối Supabase.' };
   try {
     const client = requireClient();
+    const authClient = requireAuthClient();
     const authPassword = await authPasswordForPhone(user.phone, password);
-    const { data, error } = await client.auth.signInWithPassword({ email: authEmailForPhone(user.phone), password: authPassword });
+    const { data, error } = await authClient.auth.signInWithPassword({ email: authEmailForPhone(user.phone), password: authPassword });
     if (error) return { error: 'Tên đăng nhập/số điện thoại hoặc mật khẩu chưa đúng.' };
     if (user.authUserId && data.user.id !== user.authUserId) {
-      await client.auth.signOut();
+      await authClient.auth.signOut();
       return { error: 'Tài khoản chưa liên kết đúng, hãy liên hệ quản trị viên.' };
     }
     const { data: row, error: rowError } = await client.from('users').select('*').eq('id', user.id).single();
@@ -175,16 +177,29 @@ export async function createUserPassword({ phone, username, password, existingUs
   if (!isSupabaseConfigured) return { error: 'Tạo mật khẩu cần kết nối Supabase.' };
   try {
     const client = requireClient();
+    const authClient = requireAuthClient();
     const cleanPhone = phone.trim();
     const cleanUsername = cleanPhone.toLowerCase();
     const { data: duplicate, error: duplicateError } = await client.from('users').select('id').eq('username', cleanUsername).maybeSingle();
     if (duplicateError) throw duplicateError;
     if (duplicate && duplicate.id !== existingUser?.id) return { error: 'Tên đăng nhập này đã được sử dụng.' };
     const authPassword = await authPasswordForPhone(cleanPhone, password);
-    const { data: authData, error: authError } = await client.auth.signUp({ email: authEmailForPhone(cleanPhone), password: authPassword });
-    if (authError) return { error: authError.message };
-    if (!authData.session || !authData.user) return { error: 'Tắt xác nhận email trong Supabase → Authentication → Providers → Email, rồi thử lại.' };
-    const payload = { phone: cleanPhone, username: cleanUsername, auth_user_id: authData.user.id };
+    const authEmail = authEmailForPhone(cleanPhone);
+    const { data: sessionData } = await authClient.auth.getSession();
+    let authUser = sessionData.session?.user?.email === authEmail ? sessionData.session.user : null;
+    if (!authUser) {
+      const { data: authData, error: authError } = await authClient.auth.signUp({ email: authEmail, password: authPassword });
+      if (authError && /already registered|already exists/i.test(authError.message || '')) {
+        const { data: loginData, error: loginError } = await authClient.auth.signInWithPassword({ email: authEmail, password: authPassword });
+        if (loginError) return { error: loginError.message };
+        authUser = loginData.user;
+      } else if (authError) return { error: authError.message };
+      else {
+        authUser = authData.user;
+        if (!authData.session || !authUser) return { error: 'Tắt xác nhận email trong Supabase → Authentication → Providers → Email, rồi thử lại.' };
+      }
+    }
+    const payload = { phone: cleanPhone, username: cleanUsername, auth_user_id: authUser.id };
     const saved = existingUser
       ? await client.from('users').update(payload).eq('id', existingUser.id).select('*').single()
       : await client.from('users').insert({ ...payload, approval_status: registrationMode === 'auto_approve' ? 'approved' : 'pending' }).select('*').single();
@@ -199,12 +214,12 @@ export async function createUserPassword({ phone, username, password, existingUs
 export async function changeCurrentUserPassword(phone, password) {
   if (!isSupabaseConfigured) return { error: 'Đổi mật khẩu cần kết nối Supabase.' };
   const authPassword = await authPasswordForPhone(phone, password);
-  const { error } = await requireClient().auth.updateUser({ password: authPassword });
+  const { error } = await requireAuthClient().auth.updateUser({ password: authPassword });
   return error ? { error: error.message } : { ok: true };
 }
 
 export async function signOutCurrentUser() {
-  if (isSupabaseConfigured) await requireClient().auth.signOut();
+  if (isSupabaseConfigured) await requireAuthClient().auth.signOut();
 }
 
 export async function completeUserProfile(userId, { characterName, avatarStyle }) {
