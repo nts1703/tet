@@ -690,7 +690,8 @@ export default function App() {
             <button type="submit" disabled={authBusy} className="w-full py-3 rounded-[18px] bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-sm shadow-lg active:scale-[0.98] transition cursor-pointer">
               {authBusy ? 'Đang xử lý…' : loginStep === 'identifier' ? 'Tiếp tục' : loginStep === 'setup' ? 'Tạo mật khẩu & đăng nhập' : 'Đăng nhập'}
             </button>
-            {loginStep !== 'identifier' && <button type="button" onClick={() => { setLoginStep('identifier'); setLoginPendingUser(null); setLoginPassword(''); setAuthError(''); }} className="w-full py-1 text-xs text-stone-600">Quay lại</button>}\n            <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-3 text-left text-[11px] text-stone-700 space-y-1">
+            {loginStep !== 'identifier' && <button type="button" onClick={() => { setLoginStep('identifier'); setLoginPendingUser(null); setLoginPassword(''); setAuthError(''); }} className="w-full py-1 text-xs text-stone-600">Quay lại</button>}
+            <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-3 text-left text-[11px] text-stone-700 space-y-1">
               <p className="font-bold text-amber-900">📜 Thể lệ &amp; Hướng dẫn nhanh</p>
               <p>• <b>Bước 1:</b> Nhập SĐT để tạo nhân vật &amp; chọn trang phục.</p>
               <p>• <b>Bước 2:</b> Di chuyển vào các gian thờ, bấm <b>Thắp hương</b> &amp; <b>Gieo quẻ</b>.</p>

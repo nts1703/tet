@@ -132,11 +132,12 @@ export async function findLoginAccount(identifier) {
   const clean = identifier.trim();
   if (!isSupabaseConfigured) return { offline: true, isPhone: isPhoneIdentifier(clean), user: getLocalUsers().find((u) => u.phone === clean || u.username?.toLowerCase() === clean.toLowerCase()) || null };
   try {
-    const query = requireClient().from('users').select('*').limit(1);
-    const { data, error } = isPhoneIdentifier(clean)
-      ? await query.eq('phone', clean).maybeSingle()
-      : await query.eq('username', clean.toLowerCase()).maybeSingle();
-    if (error) throw error;
+    const client = requireClient();
+    const byPhone = await client.from('users').select('*').eq('phone', clean).maybeSingle();
+    if (byPhone.error) throw byPhone.error;
+    const byUsername = byPhone.data ? { data: null, error: null } : await client.from('users').select('*').eq('username', clean.toLowerCase()).maybeSingle();
+    if (byUsername.error) throw byUsername.error;
+    const data = byPhone.data || byUsername.data;
     return { isPhone: isPhoneIdentifier(clean), user: data ? await getUserWithFortunes(data) : null };
   } catch (error) {
     logFallback('Account lookup failed', error);
