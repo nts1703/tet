@@ -15,7 +15,7 @@ import IOSJoystick from './components/IOSJoystick';
 import AdminPanel from './components/AdminPanel';
 import { INITIAL_FORTUNES, INITIAL_ROOMS, INITIAL_SETTINGS, INITIAL_USERS } from './data/seedData';
 import { isSupabaseConfigured } from './lib/supabaseClient';
-import { adminAddPreloadedUser, adminDeleteFortune, adminDeleteRoom, adminDeleteUser, adminDeleteUserFortunes, adminDeleteUserLixi, adminListUsers, adminSaveFortune, adminSaveRoom, adminSaveSettings, adminSaveStudio, adminSetApproval, adminSetUserLixi, adminSetUserRole, claimLixi, completeUserProfile, drawRoomFortune, fetchInitialGameData, getSyncState, loginOrRegisterByPhone, recordPlayEnd, recordPlayStart, retryLastSync, subscribeSyncState } from './lib/templeApi';
+import { adminAddPreloadedUser, adminDeleteFortune, adminDeleteRoom, adminDeleteUser, adminDeleteUserFortunes, adminDeleteUserLixi, adminListUsers, adminSaveFortune, adminSaveRoom, adminSaveSettings, adminSaveStudio, adminSetApproval, adminSetUserLixi, adminSetUserRole, changeCurrentUserPassword, claimLixi, completeUserProfile, createUserPassword, drawRoomFortune, fetchInitialGameData, findLoginAccount, getSyncState, loginWithPassword, recordPlayEnd, recordPlayStart, retryLastSync, signOutCurrentUser, subscribeSyncState } from './lib/templeApi';
 
 const AVATAR_OPTIONS = [
   { id: 'monk_gold', label: 'Vàng Nghệ', badge: 'bg-amber-500' },
@@ -140,6 +140,16 @@ export default function App() {
   const [isEnteredGame, setIsEnteredGame] = useState(() => localStorage.getItem('temple-session-entered-game') === 'true');
   const [lobbyTab, setLobbyTab] = useState('config');
   const [phoneInput, setPhoneInput] = useState('');
+  const [loginStep, setLoginStep] = useState('identifier');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginPasswordConfirm, setLoginPasswordConfirm] = useState('');
+  const [usernameInput, setUsernameInput] = useState('');
+  const [loginPendingUser, setLoginPendingUser] = useState(null);
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [changedPassword, setChangedPassword] = useState('');
+  const [changedPasswordConfirm, setChangedPasswordConfirm] = useState('');
   const [pendingApprovalPhone, setPendingApprovalPhone] = useState('');
   const [charNameInput, setCharNameInput] = useState('');
   const [charAvatarInput, setCharAvatarInput] = useState('monk_gold');
@@ -266,6 +276,14 @@ export default function App() {
   const currentUser = useMemo(() => users.find((u) => u.id === currentUserId) || null, [users, currentUserId]);
 
   useEffect(() => {
+    if (!isSupabaseConfigured || !currentUser || currentUser.authUserId) return;
+    setPhoneInput(currentUser.phone || '');
+    setLoginStep('identifier');
+    setIsEnteredGame(false);
+    setCurrentUserId(null);
+  }, [currentUser, isSupabaseConfigured]);
+
+  useEffect(() => {
     if (!currentUser || isEnteredGame) return;
     setCharNameInput(currentUser.characterName || '');
     const appearance = decodeAvatarStyle(currentUser.avatarStyle);
@@ -280,17 +298,52 @@ export default function App() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    const phone = phoneInput.trim();
-    if (!phone) return;
-    const result = await loginOrRegisterByPhone(phone, isSupabaseConfigured ? settings.registrationMode : 'auto_approve');
-    if (result.offline) notify('Máy chủ chưa xác thực được. Bạn đang dùng dữ liệu cục bộ trên thiết bị này.');
-    const user = result.user;
+    setAuthError('');
+    if (loginStep === 'identifier') {
+      if (!phoneInput.trim()) return;
+      setAuthBusy(true);
+      const found = await findLoginAccount(phoneInput.trim());
+      setAuthBusy(false);
+      if (found.offline) { setAuthError('Đăng nhập cần kết nối Supabase.'); return; }
+      if (!found.user && !found.isPhone) { setAuthError('Không tìm thấy tên đăng nhập. Hãy dùng số điện thoại để tạo tài khoản.'); return; }
+      setLoginPendingUser(found.user);
+      setUsernameInput(found.user?.username || '');
+      setLoginPassword('');
+      setLoginPasswordConfirm('');
+      setLoginStep(found.user?.authUserId ? 'password' : 'setup');
+      return;
+    }
+    if (loginStep === 'setup') {
+      const phone = loginPendingUser?.phone || phoneInput.trim();
+      if (loginPassword.length < 8) { setAuthError('Mật khẩu cần ít nhất 8 ký tự.'); return; }
+      if (loginPassword !== loginPasswordConfirm) { setAuthError('Hai ô mật khẩu chưa khớp nhau.'); return; }
+      const username = usernameInput.trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,24}$/.test(username)) { setAuthError('Tên đăng nhập dùng 3–24 ký tự: chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.'); return; }
+      setAuthBusy(true);
+      const created = await createUserPassword({ phone, username, password: loginPassword, existingUser: loginPendingUser, registrationMode: settings.registrationMode });
+      setAuthBusy(false);
+      if (created.error) { setAuthError(created.error); return; }
+      await finishUserLogin(created.user, created.isNew);
+      return;
+    }
+    if (!loginPassword) { setAuthError('Nhập mật khẩu để tiếp tục.'); return; }
+    setAuthBusy(true);
+    const result = await loginWithPassword(loginPendingUser, loginPassword);
+    setAuthBusy(false);
+    if (result.error) { setAuthError(result.error); return; }
+    await finishUserLogin(result.user, false);
+  };
+
+  const finishUserLogin = async (user, isNew) => {
+    setLoginStep('identifier');
+    setLoginPendingUser(null);
+    setLoginPassword('');
     setUsers((prev) => {
       const next = [...prev.filter((item) => item.id !== user.id), user];
       localStorage.setItem('temple-users', JSON.stringify(next));
       return next;
     });
-    if (user.approvalStatus === 'pending') { setPendingApprovalPhone(phone); return; }
+    if (user.approvalStatus === 'pending') { setPendingApprovalPhone(user.phone); return; }
     if (user.approvalStatus === 'rejected') { notify('Tài khoản chưa được duyệt vào chùa.'); return; }
     setCurrentUserId(user.id);
     setIsEnteredGame(false);
@@ -305,7 +358,19 @@ export default function App() {
     setCharEyeInput(appearance.eyeStyle);
     setCharMouthInput(appearance.mouthStyle);
     setFocusFacePreview(false);
-    notify(result.isNew ? 'Tạo tài khoản thành công! Hãy cấu hình nhân vật.' : `Chào mừng ${user.characterName || user.phone}! Hãy chỉnh trang phục trước khi vào game.`);
+    notify(isNew ? 'Tài khoản đã tạo. Hãy cấu hình nhân vật.' : `Chào mừng ${user.characterName || user.username || user.phone}!`);
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (changedPassword.length < 8) { notify('Mật khẩu cần ít nhất 8 ký tự.'); return; }
+    if (changedPassword !== changedPasswordConfirm) { notify('Hai ô mật khẩu chưa khớp nhau.'); return; }
+    const result = await changeCurrentUserPassword(changedPassword);
+    if (result.error) { notify(result.error); return; }
+    setChangedPassword('');
+    setChangedPasswordConfirm('');
+    setShowPasswordChange(false);
+    notify('Đã đổi mật khẩu.');
   };
 
   const handleSaveProfile = async (e) => {
@@ -590,6 +655,18 @@ export default function App() {
       )}
 
       {/* Login Modal */}
+      {currentUser && showPasswordChange && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
+          <form onSubmit={handleChangePassword} className="w-full max-w-sm ios-glass p-6 rounded-[28px] shadow-2xl border border-white/70 space-y-3">
+            <h2 className="text-lg font-bold text-stone-900">Đổi mật khẩu</h2>
+            <input type="password" required minLength={8} autoComplete="new-password" value={changedPassword} onChange={(e) => setChangedPassword(e.target.value)} placeholder="Mật khẩu mới (ít nhất 8 ký tự)" className="w-full px-4 py-3 rounded-xl bg-white border border-stone-200 text-sm" />
+            <input type="password" required minLength={8} autoComplete="new-password" value={changedPasswordConfirm} onChange={(e) => setChangedPasswordConfirm(e.target.value)} placeholder="Nhập lại mật khẩu mới" className="w-full px-4 py-3 rounded-xl bg-white border border-stone-200 text-sm" />
+            <div className="flex gap-2"><button type="button" onClick={() => setShowPasswordChange(false)} className="flex-1 py-2.5 rounded-xl bg-stone-200 text-stone-800 text-sm font-semibold">Hủy</button><button type="submit" className="flex-1 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-semibold">Lưu mật khẩu</button></div>
+          </form>
+        </div>
+      )}
+
+      {/* Login Modal */}
       {!currentUser && !showAdmin && !pendingApprovalPhone && (
         <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[3px]">
           <form
@@ -599,27 +676,21 @@ export default function App() {
             <div className="text-center space-y-1">
               <h1 className="text-xl font-bold text-stone-900">Vào Chùa Lễ Xuân</h1>
               <p className="text-xs text-stone-600">
-                {isSupabaseConfigured
-                  ? `Nhập số điện thoại đã cài sẵn hoặc đăng ký (${settings.registrationMode === 'auto_approve' ? 'Tự động duyệt' : 'Admin duyệt'})`
-                  : 'Nhập số bất kỳ để vào demo cục bộ. Số điện thoại chưa được xác minh.'}
+                {loginStep === 'identifier' ? 'Đăng nhập bằng số điện thoại hoặc tên đăng nhập.' : loginStep === 'setup' ? 'Tài khoản này cần tạo mật khẩu và tên đăng nhập.' : 'Nhập mật khẩu để đăng nhập.'}
               </p>
             </div>
-            <input
-              type="tel"
-              required
-              autoFocus
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              placeholder="Nhập số điện thoại (VD: 0901234567)"
-              className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500"
-            />
-            <button
-              type="submit"
-              className="w-full py-3 rounded-[18px] bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-lg active:scale-[0.98] transition cursor-pointer"
-            >
-              Tiếp tục
+            {loginStep === 'identifier' && <input type="text" inputMode="text" autoCapitalize="none" autoCorrect="off" required autoFocus value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} placeholder="Số điện thoại hoặc tên đăng nhập" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />}
+            {loginStep === 'setup' && <>
+              <input type="text" required autoCapitalize="none" autoCorrect="off" value={usernameInput} onChange={(e) => setUsernameInput(e.target.value)} placeholder="Tên đăng nhập (3–24 ký tự)" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="password" required minLength={8} autoComplete="new-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Tạo mật khẩu (ít nhất 8 ký tự)" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <input type="password" required minLength={8} autoComplete="new-password" value={loginPasswordConfirm} onChange={(e) => setLoginPasswordConfirm(e.target.value)} placeholder="Nhập lại mật khẩu" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </>}
+            {loginStep === 'password' && <input type="password" required autoFocus autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Mật khẩu" className="w-full px-4 py-3 rounded-[18px] bg-white border border-stone-200 text-sm text-stone-900 select-text focus:outline-none focus:ring-2 focus:ring-amber-500" />}
+            {authError && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-left text-xs text-rose-700">{authError}</p>}
+            <button type="submit" disabled={authBusy} className="w-full py-3 rounded-[18px] bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-sm shadow-lg active:scale-[0.98] transition cursor-pointer">
+              {authBusy ? 'Đang xử lý…' : loginStep === 'identifier' ? 'Tiếp tục' : loginStep === 'setup' ? 'Tạo mật khẩu & đăng nhập' : 'Đăng nhập'}
             </button>
-            <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-3 text-left text-[11px] text-stone-700 space-y-1">
+            {loginStep !== 'identifier' && <button type="button" onClick={() => { setLoginStep('identifier'); setLoginPendingUser(null); setLoginPassword(''); setAuthError(''); }} className="w-full py-1 text-xs text-stone-600">Quay lại</button>}\n            <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-3 text-left text-[11px] text-stone-700 space-y-1">
               <p className="font-bold text-amber-900">📜 Thể lệ &amp; Hướng dẫn nhanh</p>
               <p>• <b>Bước 1:</b> Nhập SĐT để tạo nhân vật &amp; chọn trang phục.</p>
               <p>• <b>Bước 2:</b> Di chuyển vào các gian thờ, bấm <b>Thắp hương</b> &amp; <b>Gieo quẻ</b>.</p>
@@ -659,6 +730,7 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setShowPasswordChange(true)} className="px-3 py-2 rounded-2xl bg-white/90 hover:bg-white border border-stone-200/80 shadow-sm text-xs font-semibold text-stone-700 active:scale-95 transition cursor-pointer">Đổi mật khẩu</button>
               <button
                 type="button"
                 onClick={() => { setShowAdmin(true); setAdminUnlocked(false); setAdminPin(''); }}
@@ -670,9 +742,12 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
+                  void signOutCurrentUser();
                   setCurrentUserId(null);
                   setIsEnteredGame(false);
                   setPhoneInput('');
+                  setLoginStep('identifier');
+                  setLoginPassword('');
                 }}
                 className="px-3 py-2 rounded-2xl bg-white/90 hover:bg-white border border-stone-200/80 shadow-sm text-xs font-semibold text-stone-700 flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
                 title="Đăng xuất"

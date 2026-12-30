@@ -385,6 +385,7 @@ export default function AdminPanel({
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-stone-900">{u.phone}</span>
+                        {u.username && <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-600 text-xs">@{u.username}</span>}
                         <span className="text-xs text-stone-600">
                           • {u.characterName || 'Chưa đặt tên nhân vật'}
                         </span>

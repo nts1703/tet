@@ -40,6 +40,8 @@ const userFromRow = (row, fortunesReceived = []) => {
   return {
     id: row.id,
     phone: row.phone,
+    username: row.username || '',
+    authUserId: row.auth_user_id || null,
     characterName: row.character_name || '',
     avatarStyle: row.avatar_style || 'monk_gold',
     role: row.role || localRoles[row.id] || 'player',
@@ -123,40 +125,76 @@ async function getUserWithFortunes(row) {
   return userFromRow(row, (data || []).map((f) => ({ roomId: f.room_id, roomCode: f.room_code, roomName: f.room_name, title: f.title, category: f.category, content: f.content })));
 }
 
-export async function loginOrRegisterByPhone(phone, registrationMode = INITIAL_SETTINGS.registrationMode) {
-  const clean = phone.trim();
-  if (!isSupabaseConfigured) {
-    const localUsers = getLocalUsers();
-    const existing = localUsers.find((u) => u.phone === clean);
-    if (existing) return { user: existing, isNew: false };
-    const user = { id: `local_${Date.now()}`, phone: clean, characterName: '', avatarStyle: 'monk_gold', isPreloaded: false, approvalStatus: registrationMode === 'auto_approve' ? 'approved' : 'pending', isProfileCompleted: false, completedRooms: [], fortunesReceived: [], hasClaimedLixi: false, lixiAmount: 0 };
-    saveLocalUsers([...localUsers, user]);
-    return { user, isNew: true };
+const isPhoneIdentifier = (value) => /^\+?[0-9][0-9\s()-]{5,20}$/.test(value.trim());
+const authEmailForPhone = (phone) => `account-${btoa(phone.trim()).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')}@login.temple.invalid`;
+
+export async function findLoginAccount(identifier) {
+  const clean = identifier.trim();
+  if (!isSupabaseConfigured) return { offline: true, isPhone: isPhoneIdentifier(clean), user: getLocalUsers().find((u) => u.phone === clean || u.username?.toLowerCase() === clean.toLowerCase()) || null };
+  try {
+    const query = requireClient().from('users').select('*').limit(1);
+    const { data, error } = isPhoneIdentifier(clean)
+      ? await query.eq('phone', clean).maybeSingle()
+      : await query.eq('username', clean.toLowerCase()).maybeSingle();
+    if (error) throw error;
+    return { isPhone: isPhoneIdentifier(clean), user: data ? await getUserWithFortunes(data) : null };
+  } catch (error) {
+    logFallback('Account lookup failed', error);
+    return { offline: true, isPhone: isPhoneIdentifier(clean), user: null };
   }
+}
+
+export async function loginWithPassword(user, password) {
+  if (!isSupabaseConfigured) return { error: 'Đăng nhập bằng mật khẩu cần kết nối Supabase.' };
   try {
     const client = requireClient();
-    const existing = await client.from('users').select('*').eq('phone', clean).maybeSingle();
-    if (existing.error) throw existing.error;
-    if (existing.data) {
-      publishSyncState({ mode: 'online', message: 'Đã kết nối máy chủ.' });
-      return { user: await getUserWithFortunes(existing.data), isNew: false };
+    const { data, error } = await client.auth.signInWithPassword({ email: authEmailForPhone(user.phone), password });
+    if (error) return { error: 'Tên đăng nhập/số điện thoại hoặc mật khẩu chưa đúng.' };
+    if (user.authUserId && data.user.id !== user.authUserId) {
+      await client.auth.signOut();
+      return { error: 'Tài khoản chưa liên kết đúng, hãy liên hệ quản trị viên.' };
     }
-    const inserted = await client.from('users').insert({ phone: clean, approval_status: registrationMode === 'auto_approve' ? 'approved' : 'pending' }).select('*').single();
-    if (inserted.error) {
-      if (inserted.error.code === '23505') {
-        const retry = await client.from('users').select('*').eq('phone', clean).single();
-        if (retry.error) throw retry.error;
-        return { user: await getUserWithFortunes(retry.data), isNew: false };
-      }
-      throw inserted.error;
-    }
-    publishSyncState({ mode: 'online', message: 'Đã kết nối máy chủ.' });
-    return { user: userFromRow(inserted.data), isNew: true };
+    const { data: row, error: rowError } = await client.from('users').select('*').eq('id', user.id).single();
+    if (rowError) throw rowError;
+    return { user: await getUserWithFortunes(row) };
   } catch (error) {
-    logFallback('Login/register failed', error);
-    const existing = INITIAL_USERS.find((u) => u.phone === clean);
-    return { user: existing || { id: `local_${Date.now()}`, phone: clean, characterName: '', avatarStyle: 'monk_gold', isPreloaded: false, approvalStatus: registrationMode === 'auto_approve' ? 'approved' : 'pending', isProfileCompleted: false, completedRooms: [], fortunesReceived: [], hasClaimedLixi: false, lixiAmount: 0 }, isNew: !existing, offline: true };
+    logFallback('Password login failed', error);
+    return { error: error.message || 'Không thể đăng nhập lúc này.' };
   }
+}
+
+export async function createUserPassword({ phone, username, password, existingUser, registrationMode = INITIAL_SETTINGS.registrationMode }) {
+  if (!isSupabaseConfigured) return { error: 'Tạo mật khẩu cần kết nối Supabase.' };
+  try {
+    const client = requireClient();
+    const cleanPhone = phone.trim();
+    const cleanUsername = username.trim().toLowerCase();
+    const { data: duplicate, error: duplicateError } = await client.from('users').select('id').eq('username', cleanUsername).maybeSingle();
+    if (duplicateError) throw duplicateError;
+    if (duplicate && duplicate.id !== existingUser?.id) return { error: 'Tên đăng nhập này đã được sử dụng.' };
+    const { data: authData, error: authError } = await client.auth.signUp({ email: authEmailForPhone(cleanPhone), password });
+    if (authError) return { error: authError.message };
+    if (!authData.session || !authData.user) return { error: 'Tắt xác nhận email trong Supabase → Authentication → Providers → Email, rồi thử lại.' };
+    const payload = { phone: cleanPhone, username: cleanUsername, auth_user_id: authData.user.id };
+    const saved = existingUser
+      ? await client.from('users').update(payload).eq('id', existingUser.id).select('*').single()
+      : await client.from('users').insert({ ...payload, approval_status: registrationMode === 'auto_approve' ? 'approved' : 'pending' }).select('*').single();
+    if (saved.error) throw saved.error;
+    return { user: await getUserWithFortunes(saved.data), isNew: !existingUser };
+  } catch (error) {
+    logFallback('Password setup failed', error);
+    return { error: error.message || 'Không thể tạo mật khẩu lúc này.' };
+  }
+}
+
+export async function changeCurrentUserPassword(password) {
+  if (!isSupabaseConfigured) return { error: 'Đổi mật khẩu cần kết nối Supabase.' };
+  const { error } = await requireClient().auth.updateUser({ password });
+  return error ? { error: error.message } : { ok: true };
+}
+
+export async function signOutCurrentUser() {
+  if (isSupabaseConfigured) await requireClient().auth.signOut();
 }
 
 export async function completeUserProfile(userId, { characterName, avatarStyle }) {

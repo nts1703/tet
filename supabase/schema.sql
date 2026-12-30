@@ -9,6 +9,8 @@ create table if not exists public.app_settings (
 create table if not exists public.users (
   id text primary key default gen_random_uuid()::text,
   phone text not null unique,
+  username text unique,
+  auth_user_id uuid unique,
   character_name text not null default '',
   avatar_style text not null default 'monk_gold',
   role text not null default 'player' check (role in ('player','admin')),
@@ -28,6 +30,10 @@ create table if not exists public.users (
 alter table public.users add column if not exists last_entered_at timestamptz;
 alter table public.users add column if not exists last_exited_at timestamptz;
 alter table public.users add column if not exists total_play_seconds integer not null default 0;
+alter table public.users add column if not exists username text;
+alter table public.users add column if not exists auth_user_id uuid;
+create unique index if not exists users_username_lower_unique on public.users (lower(username)) where username is not null;
+create unique index if not exists users_auth_user_id_unique on public.users (auth_user_id) where auth_user_id is not null;
 
 create table if not exists public.rooms (
   id text primary key,
