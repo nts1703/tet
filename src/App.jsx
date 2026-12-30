@@ -12,6 +12,7 @@ import {
 import Temple3DScene from './components/Temple3DScene';
 import CharacterPreview3D from './components/CharacterPreview3D';
 import IOSJoystick from './components/IOSJoystick';
+import IOSLookPad from './components/IOSLookPad';
 import AdminPanel from './components/AdminPanel';
 import { INITIAL_FORTUNES, INITIAL_ROOMS, INITIAL_SETTINGS, INITIAL_USERS } from './data/seedData';
 import { isSupabaseConfigured } from './lib/supabaseClient';
@@ -182,6 +183,7 @@ export default function App() {
   const [showBag, setShowBag] = useState(false);
 
   const moveVecRef = useRef({ x: 0, y: 0 });
+  const lookDeltaRef = useRef({ x: 0, y: 0 });
   const playStartAtRef = useRef(null);
   const triggerCelebration = (duration) => {
     if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
@@ -425,6 +427,7 @@ export default function App() {
           currentPlayerName={currentUser?.characterName || 'Người chơi'}
           isPlayerOnline={Boolean(currentUser && isEnteredGame)}
           moveVecRef={moveVecRef}
+          lookDeltaRef={lookDeltaRef}
           onNearRoomChange={setNearRoom}
           onInsideRoomChange={setInsideRoom}
           throwRequest={throwRequest}
@@ -683,26 +686,28 @@ export default function App() {
                         />
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">Màu dáng nhân vật</label>
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {AVATAR_OPTIONS.map((av) => (
-                            <button
-                              type="button"
-                              key={av.id}
-                              onClick={() => { setCharAvatarInput(av.id); setFocusFacePreview(false); }}
-                              className={`p-2 rounded-[14px] border text-center transition-all duration-200 cursor-pointer active:scale-95 ${
-                                charAvatarInput === av.id
-                                  ? 'bg-amber-100/90 border-amber-500 shadow-sm scale-[1.02]'
-                                  : 'bg-white border-stone-200 hover:border-amber-300'
-                              }`}
-                            >
-                              <div className={`w-5 h-5 rounded-full mx-auto mb-1 shadow-inner ${av.badge}`} />
-                              <span className="text-[10px] font-semibold text-stone-800 block leading-tight truncate">{av.label}</span>
-                            </button>
-                          ))}
+                      {charOutfitInput === 'robe' && (
+                        <div className="animate-tab-in">
+                          <label className="block text-xs font-semibold text-stone-700 mb-1.5">Màu dáng nhân vật</label>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {AVATAR_OPTIONS.map((av) => (
+                              <button
+                                type="button"
+                                key={av.id}
+                                onClick={() => { setCharAvatarInput(av.id); setFocusFacePreview(false); }}
+                                className={`p-2 rounded-[14px] border text-center transition-all duration-200 cursor-pointer active:scale-95 ${
+                                  charAvatarInput === av.id
+                                    ? 'bg-amber-100/90 border-amber-500 shadow-sm scale-[1.02]'
+                                    : 'bg-white border-stone-200 hover:border-amber-300'
+                                }`}
+                              >
+                                <div className={`w-5 h-5 rounded-full mx-auto mb-1 shadow-inner ${av.badge}`} />
+                                <span className="text-[10px] font-semibold text-stone-800 block leading-tight truncate">{av.label}</span>
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-[16px] bg-rose-50/70 border border-rose-200/70">
                         <label className="text-xs font-semibold text-stone-700">Kiểu mắt
@@ -902,6 +907,10 @@ export default function App() {
         <div className="fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between gap-3 pointer-events-none">
           <div className="pointer-events-auto">
             <IOSJoystick moveVecRef={moveVecRef} />
+          </div>
+
+          <div className="pointer-events-auto fixed right-4 top-1/2 -translate-y-1/2 md:hidden">
+            <IOSLookPad lookDeltaRef={lookDeltaRef} />
           </div>
 
           <div className="flex flex-col items-end gap-2.5 pointer-events-auto">

@@ -2496,6 +2496,7 @@ export default function Temple3DScene({
   onMapPlace = () => {},
   throwRequest = null,
   onNearPlayerChange = () => {},
+  lookDeltaRef = null,
   isGameplayActive,
 }) {
   const containerRef = useRef(null);
@@ -2541,6 +2542,7 @@ export default function Temple3DScene({
   onNearPlayerChangeRef.current = onNearPlayerChange;
   const throwAnimTimerRef = useRef(0);
   const isStunnedRef = useRef(false);
+  const stunTimerRef = useRef(0);
   const localThrownRef = useRef(null);
   const lastThrowSeqRef = useRef(0);
 
@@ -2612,6 +2614,7 @@ export default function Temple3DScene({
             endZ,
           };
           isStunnedRef.current = true;
+          stunTimerRef.current = 0;
         }
       })
       .subscribe(async (status) => {
@@ -3974,8 +3977,6 @@ export default function Temple3DScene({
     };
     window.addEventListener('pointerdown', requestLockIfNeeded);
 
-    let lastTouchX = null;
-    let lastTouchY = null;
     const sensitivity = 0.0024;
 
     const handleMouseMove = (e) => {
@@ -3990,34 +3991,7 @@ export default function Temple3DScene({
       }
     };
 
-    const handleTouchStart = (e) => {
-      if (isAdminEditingRef.current) { lastTouchX = null; lastTouchY = null; return; }
-      if (e.touches.length === 1) {
-        lastTouchX = e.touches[0].clientX;
-        lastTouchY = e.touches[0].clientY;
-      }
-    };
-    const handleTouchMove = (e) => {
-      if (isAdminEditingRef.current) return;
-      if (e.touches.length === 1 && lastTouchX !== null) {
-        const tx = e.touches[0].clientX;
-        const ty = e.touches[0].clientY;
-        const dx = tx - lastTouchX;
-        const dy = ty - lastTouchY;
-        lookYawRef.current -= dx * 0.0055;
-        lookPitchRef.current = THREE.MathUtils.clamp(
-          lookPitchRef.current - dy * 0.004,
-          -0.25,
-          0.72
-        );
-        lastTouchX = tx;
-        lastTouchY = ty;
-      }
-    };
-
     window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('touchstart', handleTouchStart, { passive: true });
-    window.addEventListener('touchmove', handleTouchMove, { passive: true });
 
     const keys = {};
     const handleKeyDown = (e) => {
@@ -4058,6 +4032,13 @@ export default function Temple3DScene({
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
       elapsed += dt;
+
+      if (lookDeltaRef?.current) {
+        lookYawRef.current -= lookDeltaRef.current.x * 0.0055;
+        lookPitchRef.current = THREE.MathUtils.clamp(lookPitchRef.current - lookDeltaRef.current.y * 0.004, -0.25, 0.72);
+        lookDeltaRef.current.x = 0;
+        lookDeltaRef.current.y = 0;
+      }
 
       let strafe = moveVecRef.current?.x || 0;
       let forward = -(moveVecRef.current?.y || 0);
@@ -4176,20 +4157,18 @@ export default function Temple3DScene({
           playerPosRef.current.set(x, 0, z);
           player.position.set(x, ground + Math.sin(progress * Math.PI) * 2.6 + (1 - progress) * 0.5, z);
           if (progress >= 1) {
-            thrown.phase = 'stun';
-            thrown.timer = 0;
-          }
-        } else {
-          player.position.set(playerPosRef.current.x, getGroundHeightAt(playerPosRef.current.x, playerPosRef.current.z), playerPosRef.current.z);
-          stunStarsGroup.visible = true;
-          stunStarsGroup.rotation.y += dt * 5.2;
-          if (thrown.timer >= 2.4) {
-            stunStarsGroup.visible = false;
-            isStunnedRef.current = false;
+            stunTimerRef.current = 2.4;
             localThrownRef.current = null;
           }
         }
-      } else {
+      }
+      if (stunTimerRef.current > 0) {
+        stunTimerRef.current = Math.max(0, stunTimerRef.current - dt);
+        stunStarsGroup.visible = true;
+        stunStarsGroup.rotation.y += dt * 5.2;
+        player.position.set(playerPosRef.current.x, getGroundHeightAt(playerPosRef.current.x, playerPosRef.current.z), playerPosRef.current.z);
+        if (stunTimerRef.current <= 0) isStunnedRef.current = false;
+      } else if (!localThrownRef.current) {
         stunStarsGroup.visible = false;
       }
 
@@ -4542,8 +4521,6 @@ export default function Temple3DScene({
       renderer.domElement.removeEventListener('pointerup', finishObjectDrag);
       window.removeEventListener('pointerdown', requestLockIfNeeded);
       window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('touchstart', handleTouchStart);
-      window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('resize', handleResize);
@@ -4560,7 +4537,7 @@ export default function Temple3DScene({
       });
       renderer.dispose();
     };
-  }, [rooms, avatarStyle, moveVecRef, sky, placedObjects, statueFaces]);
+  }, [rooms, avatarStyle, moveVecRef, lookDeltaRef, sky, placedObjects, statueFaces]);
 
   useEffect(() => {
     if (!throwRequest || !throwRequest.seq || throwRequest.seq === lastThrowSeqRef.current) return;
