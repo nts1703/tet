@@ -3997,7 +3997,7 @@ export default function Temple3DScene({
     const isTouchControl = (target) => target instanceof Element && Boolean(target.closest('button, input, select, textarea, form, .touch-none, [data-no-camera-look]'));
     const handleTouchStart = (event) => {
       if (!gameplayActiveRef.current || isAdminEditingRef.current || lookTouchId !== null || isTouchControl(event.target)) return;
-      const touch = Array.from(event.changedTouches).find((item) => item.clientX >= window.innerWidth * 0.45);
+      const touch = event.changedTouches[0];
       if (!touch) return;
       lookTouchId = touch.identifier;
       lastTouchX = touch.clientX;

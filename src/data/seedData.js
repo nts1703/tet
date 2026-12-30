@@ -73,6 +73,16 @@ export const INITIAL_FORTUNES = [
   { id: 'f3', title: 'Bình An Như Ý', category: 'Bình an', content: 'Tâm an vạn sự an, gia đạo thuận hòa, sức khỏe dồi dào suốt bốn mùa.', weight: 25, active: true },
   { id: 'f4', title: 'Cẩn Trọng Chi Tiêu', category: 'Nhắc nhở', content: 'Có lộc nhưng dễ vung tay quá trán đầu năm; lập quỹ tiết kiệm sớm để tránh tiêu hoang.', weight: 20, active: true },
   { id: 'f5', title: 'Kiên Trì Hái Quả', category: 'Định hướng', content: 'Những nỗ lực âm thầm thời gian qua sắp tới ngày thu hoạch, đừng bỏ cuộc giữa chừng.', weight: 20, active: true },
+  { id: 'f6', title: 'Thoát Ế Thành Công', category: 'Tình duyên', content: 'Ra đường nhớ chải tóc gọn gàng, năm nay duyên tới bất ngờ không kịp trở tay đâu nhé!', weight: 15, active: true },
+  { id: 'f7', title: 'Ngủ Ngon Không Lo Deadline', category: 'Bình an', content: 'Công việc trôi chảy bất ngờ, sếp khen, đồng nghiệp quý, tối về kê cao gối ngủ ngon.', weight: 15, active: true },
+  { id: 'f8', title: 'Ví Dày Bất Ngờ', category: 'Tài lộc', content: 'Tiền cũ chưa tiêu hết tiền mới đã gõ cửa, nhớ đừng cho bạn thân vay lúc nửa đêm.', weight: 15, active: true },
+  { id: 'f9', title: 'Cười Nhiều Trẻ Lâu', category: 'Sức khỏe', content: 'Năm nay bớt cau có, bớt thức khuya lướt điện thoại; ăn no ngủ kỹ tự khắc phúc lộc đầy nhà.', weight: 15, active: true },
+  { id: 'f10', title: 'Ăn Mãi Không Béo', category: 'Hài hước', content: 'Bánh chưng, thịt kho tàu cứ ăn thoải mái, lộc đầu năm giúp dáng vẫn thon gọn như hoa.', weight: 15, active: true },
+  { id: 'f11', title: 'Trúng Mánh Đầu Xuân', category: 'Tài lộc', content: 'Bốc thăm hay chơi mini-game đầu năm đều có duyên trúng thưởng, nhớ chia lộc cho người bên cạnh.', weight: 12, active: true },
+  { id: 'f12', title: 'Bình Tĩnh Trước Drama', category: 'Nhắc nhở', content: 'Gặp chuyện ồn ào cứ mỉm cười cho qua, giữ tâm thanh tịnh tự khắc gặp toàn điều lành.', weight: 15, active: true },
+  { id: 'f13', title: 'Đi Xa Gặp May', category: 'Xuất hành', content: 'Năm nay có nhiều chuyến đi đáng nhớ, đi đến đâu cũng gặp người tốt và cảnh đẹp.', weight: 15, active: true },
+  { id: 'f14', title: 'Thăng Tiến Vù Vù', category: 'Công danh', content: 'Ý tưởng táo bạo của bạn sắp được công nhận, chuẩn bị tinh thần nhận thưởng lớn nhé.', weight: 15, active: true },
+  { id: 'f15', title: 'Gia Đạo Rộn Tiếng Cười', category: 'Gia đình', content: 'Người thân hòa thuận, sum vầy ấm áp, mọi hiểu lầm cũ đều hóa giải nhẹ nhàng.', weight: 18, active: true },
 ];
 
 export const INITIAL_USERS = [

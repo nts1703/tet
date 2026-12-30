@@ -331,6 +331,20 @@ export async function adminDeleteUserLixi(id) {
     return userFromRow(data);
   } catch (error) { logFallback('Admin lixi revocation failed', error); return null; }
 }
+export async function adminDeleteUserFortunes(id) {
+  if (!isSupabaseConfigured) {
+    updateLocalUser(id, { fortunesReceived: [] });
+    return getLocalUsers().find((user) => user.id === id) || null;
+  }
+  try {
+    const client = requireClient();
+    const { error: deleteError } = await client.from('user_room_fortunes').delete().eq('user_id', id);
+    if (deleteError) throw deleteError;
+    const { data, error } = await client.from('users').select('*').eq('id', id).single();
+    if (error) throw error;
+    return await getUserWithFortunes(data);
+  } catch (error) { logFallback('Admin fortune deletion failed', error); return null; }
+}
 export async function adminSaveSettings(settings) {
   if (!isSupabaseConfigured) return;
   try {

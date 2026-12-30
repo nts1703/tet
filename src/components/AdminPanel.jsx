@@ -153,6 +153,7 @@ export default function AdminPanel({
   onDeleteUser,
   onSetUserLixi = () => {},
   onDeleteUserLixi = () => {},
+  onDeleteUserFortunes = () => {},
   rooms,
   onAddRoom,
   onToggleRoom,
@@ -433,8 +434,9 @@ export default function AdminPanel({
                         <label className="text-xs text-stone-600">Số tiền lì xì
                           <input type="number" min="0" step="1000" value={lixiDraft[u.id] ?? (u.hasClaimedLixi ? u.lixiAmount : '')} onChange={(e) => setLixiDraft((prev) => ({ ...prev, [u.id]: e.target.value }))} className="ml-2 w-28 px-2 py-1 rounded-lg border border-stone-200" />
                         </label>
-                        <button type="button" onClick={() => { const amount = Number(lixiDraft[u.id] ?? u.lixiAmount); if (Number.isFinite(amount) && amount >= 0) onSetUserLixi(u.id, amount); }} className="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-semibold">Gán lì xì</button>
-                        {u.hasClaimedLixi && u.lixiAmount > 0 && <button type="button" onClick={() => onDeleteUserLixi(u.id)} className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Xóa lì xì</button>}
+                        <button type="button" onClick={() => { const amount = Number(lixiDraft[u.id] ?? u.lixiAmount); if (Number.isFinite(amount) && amount >= 0) { onSetUserLixi(u.id, amount); setLixiDraft((prev) => { const next = { ...prev }; delete next[u.id]; return next; }); } }} className="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-semibold">Gán lì xì</button>
+                        {u.hasClaimedLixi && u.lixiAmount > 0 && <button type="button" onClick={() => { onDeleteUserLixi(u.id); setLixiDraft((prev) => { const next = { ...prev }; delete next[u.id]; return next; }); }} className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Xóa lì xì</button>}
+                        {(u.fortunesReceived?.length || 0) > 0 && <button type="button" onClick={() => onDeleteUserFortunes(u.id)} className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Xóa quẻ</button>}
                       </div>
                     </div>
 

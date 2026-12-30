@@ -15,7 +15,7 @@ import IOSJoystick from './components/IOSJoystick';
 import AdminPanel from './components/AdminPanel';
 import { INITIAL_FORTUNES, INITIAL_ROOMS, INITIAL_SETTINGS, INITIAL_USERS } from './data/seedData';
 import { isSupabaseConfigured } from './lib/supabaseClient';
-import { adminAddPreloadedUser, adminDeleteFortune, adminDeleteRoom, adminDeleteUser, adminDeleteUserLixi, adminListUsers, adminSaveFortune, adminSaveRoom, adminSaveSettings, adminSaveStudio, adminSetApproval, adminSetUserLixi, adminSetUserRole, claimLixi, completeUserProfile, drawRoomFortune, fetchInitialGameData, getSyncState, loginOrRegisterByPhone, recordPlayEnd, recordPlayStart, retryLastSync, subscribeSyncState } from './lib/templeApi';
+import { adminAddPreloadedUser, adminDeleteFortune, adminDeleteRoom, adminDeleteUser, adminDeleteUserFortunes, adminDeleteUserLixi, adminListUsers, adminSaveFortune, adminSaveRoom, adminSaveSettings, adminSaveStudio, adminSetApproval, adminSetUserLixi, adminSetUserRole, claimLixi, completeUserProfile, drawRoomFortune, fetchInitialGameData, getSyncState, loginOrRegisterByPhone, recordPlayEnd, recordPlayStart, retryLastSync, subscribeSyncState } from './lib/templeApi';
 
 const AVATAR_OPTIONS = [
   { id: 'monk_gold', label: 'Vàng Nghệ', badge: 'bg-amber-500' },
@@ -1100,8 +1100,24 @@ export default function App() {
           onApproveUser={(id) => { setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, approvalStatus: 'approved' } : u))); adminSetApproval(id, 'approved'); }}
           onRejectUser={(id) => { setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, approvalStatus: 'rejected' } : u))); adminSetApproval(id, 'rejected'); }}
           onDeleteUser={(id) => { setUsers((prev) => prev.filter((u) => u.id !== id)); adminDeleteUser(id); }}
-          onSetUserLixi={(id, amount) => { setUsers((prev) => prev.map((u) => u.id === id ? { ...u, hasClaimedLixi: true, lixiAmount: amount } : u)); adminSetUserLixi(id, amount); }}
-          onDeleteUserLixi={(id) => { setUsers((prev) => prev.map((u) => u.id === id ? { ...u, hasClaimedLixi: true, lixiAmount: 0 } : u)); adminDeleteUserLixi(id); }}
+          onSetUserLixi={(id, amount) => {
+            setUsers((prev) => prev.map((u) => u.id === id ? { ...u, hasClaimedLixi: true, lixiAmount: amount } : u));
+            adminSetUserLixi(id, amount).then((updated) => {
+              if (updated) setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+            });
+          }}
+          onDeleteUserLixi={(id) => {
+            setUsers((prev) => prev.map((u) => u.id === id ? { ...u, hasClaimedLixi: true, lixiAmount: 0 } : u));
+            adminDeleteUserLixi(id).then((updated) => {
+              if (updated) setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+            });
+          }}
+          onDeleteUserFortunes={(id) => {
+            setUsers((prev) => prev.map((u) => u.id === id ? { ...u, fortunesReceived: [] } : u));
+            adminDeleteUserFortunes(id).then((updated) => {
+              if (updated) setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+            });
+          }}
           rooms={rooms}
           onAddRoom={(room) => { const next = { ...room, sortOrder: rooms.length }; setRooms((prev) => [...prev, next]); adminSaveRoom(next); }}
           onUpdateRoom={(id, patch) => { const next = rooms.find((r) => r.id === id); if (!next) return; const updated = { ...next, ...patch }; setRooms((prev) => prev.map((r) => r.id === id ? updated : r)); adminSaveRoom(updated); }}
