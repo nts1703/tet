@@ -363,17 +363,15 @@ function addRoofEdgeLights(group, width, depth, y, enabled) {
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe1a0 });
   const bulbGeo = new THREE.SphereGeometry(0.045, 7, 6);
   const bulbCount = Math.max(24, Math.ceil((width + depth) * 1.6));
+  const bulbInstances = new THREE.InstancedMesh(bulbGeo, bulbMat, bulbCount);
+  const bulbTransform = new THREE.Object3D();
   for (let i = 0; i < bulbCount; i++) {
-    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-    bulb.position.copy(curve.getPointAt(i / bulbCount));
-    group.add(bulb);
+    bulbTransform.position.copy(curve.getPointAt(i / bulbCount));
+    bulbTransform.updateMatrix();
+    bulbInstances.setMatrixAt(i, bulbTransform.matrix);
   }
-
-  [0.5].forEach((t) => {
-    const glow = new THREE.PointLight(0xffb548, 0.65, 11, 2);
-    glow.position.copy(curve.getPointAt(t));
-    group.add(glow);
-  });
+  bulbInstances.instanceMatrix.needsUpdate = true;
+  group.add(bulbInstances);
 }
 
 // Grand Imperial Double-Eave Roof inspired by Reference Image 1 (Mái chồng diêm ngói vàng lưu ly, cổ lầu & lan can)
@@ -530,21 +528,20 @@ function createTempleWindow(width, height, woodMat, withTetDecor = true, seeThro
     const ledMat = new THREE.MeshStandardMaterial({ color: 0xffd56a, emissive: 0xffa927, emissiveIntensity: ledGlow, roughness: 0.3 });
     const ledGeo = new THREE.SphereGeometry(0.035, 7, 6);
     const bulbCount = Math.max(6, Math.floor(width * 5));
+    const bulbInstances = new THREE.InstancedMesh(ledGeo, ledMat, bulbCount);
+    const bulbTransform = new THREE.Object3D();
     for (let i = 0; i < bulbCount; i++) {
       const t = i / (bulbCount - 1);
       const around = t < 0.25 ? [-width / 2 + t * 4 * width, height / 2 + 0.1]
         : t < 0.5 ? [width / 2 + 0.1, height / 2 - (t - 0.25) * 4 * height]
           : t < 0.75 ? [width / 2 - (t - 0.5) * 4 * width, -height / 2 - 0.1]
             : [-width / 2 - 0.1, -height / 2 + (t - 0.75) * 4 * height];
-      const bulb = new THREE.Mesh(ledGeo, ledMat);
-      bulb.position.set(around[0], around[1], 0.14);
-      win.add(bulb);
+      bulbTransform.position.set(around[0], around[1], 0.14);
+      bulbTransform.updateMatrix();
+      bulbInstances.setMatrixAt(i, bulbTransform.matrix);
     }
-    if (daylight < 0.12) {
-      const windowGlow = new THREE.PointLight(0xffbe62, 0.48, 8, 2);
-      windowGlow.position.set(0, -height * 0.08, 0.42);
-      win.add(windowGlow);
-    }
+    bulbInstances.instanceMatrix.needsUpdate = true;
+    win.add(bulbInstances);
   }
 
   const bars = Math.max(3, Math.floor(width / 0.34));
@@ -1082,12 +1079,6 @@ function createLantern(isNight = false) {
   tassel.position.y = -0.52;
   group.add(tassel);
 
-  if (isNight) {
-    const innerLight = new THREE.PointLight(0xff7842, 1.15, 9, 2);
-    innerLight.position.set(0, -0.02, 0);
-    group.add(innerLight);
-  }
-
   return group;
 }
 
@@ -1316,19 +1307,19 @@ function createDetailedBlossomTree(x, z, type = 'mai', scale = 1, daylight = 1) 
     roughness: 0.28,
   });
   const ledGeometry = new THREE.SphereGeometry(0.045, 7, 6);
-  for (let i = 0; i < 28; i++) {
+  const ledCount = 28;
+  const ledInstances = new THREE.InstancedMesh(ledGeometry, ledMaterial, ledCount);
+  const ledTransform = new THREE.Object3D();
+  for (let i = 0; i < ledCount; i++) {
     const t = i / 28;
     const angle = t * Math.PI * 7;
     const radius = 0.52 + 0.34 * Math.sin(t * Math.PI);
-    const bulb = new THREE.Mesh(ledGeometry, ledMaterial);
-    bulb.position.set(Math.cos(angle) * radius, 1.65 + t * 1.38, Math.sin(angle) * radius);
-    group.add(bulb);
+    ledTransform.position.set(Math.cos(angle) * radius, 1.65 + t * 1.38, Math.sin(angle) * radius);
+    ledTransform.updateMatrix();
+    ledInstances.setMatrixAt(i, ledTransform.matrix);
   }
-  if (daylight < 0.12) {
-    const blossomGlow = new THREE.PointLight(isDao ? 0xff75aa : 0xffd15e, 0.55, 7, 2);
-    blossomGlow.position.set(0, 2.35, 0);
-    group.add(blossomGlow);
-  }
+  ledInstances.instanceMatrix.needsUpdate = true;
+  group.add(ledInstances);
 
   group.scale.setScalar(scale);
   group.position.set(x, 0, z);
@@ -2868,35 +2859,25 @@ export default function Temple3DScene({
         }
         const ledMat = new THREE.MeshStandardMaterial({ color: 0xffe9a6, emissive: 0xffb21d, emissiveIntensity: 0.14 + (1 - daylight) * 0.9, roughness: 0.25 });
         const ledGeo = new THREE.SphereGeometry(0.045, 7, 6);
-        for (let i = 0; i < 16; i++) {
+        const ledCount = 16;
+        const ledInstances = new THREE.InstancedMesh(ledGeo, ledMat, ledCount);
+        const ledTransform = new THREE.Object3D();
+        for (let i = 0; i < ledCount; i++) {
           const a = i * Math.PI * 2 / 16;
-          const bulb = new THREE.Mesh(ledGeo, ledMat);
-          bulb.position.set(Math.cos(a) * 0.84, 2.1 + Math.sin(a * 2) * 0.38, Math.sin(a) * 0.84);
-          root.add(bulb);
+          ledTransform.position.set(Math.cos(a) * 0.84, 2.1 + Math.sin(a * 2) * 0.38, Math.sin(a) * 0.84);
+          ledTransform.updateMatrix();
+          ledInstances.setMatrixAt(i, ledTransform.matrix);
         }
-        if (isNight) {
-          const treeGlow = new THREE.PointLight(0xffc45b, 0.7, 8, 2);
-          treeGlow.position.set(0, 2.25, 0);
-          root.add(treeGlow);
-        }
+        ledInstances.instanceMatrix.needsUpdate = true;
+        root.add(ledInstances);
       } else if (item.type === 'lantern') {
         add(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 12), 0xd92332, 0, 0, 0, { emissive: 0x8b1118, emissiveIntensity: isNight ? 1.15 : 0.3 });
         add(new THREE.ConeGeometry(0.5, 0.28, 12), 0xe8b84b, 0, 0.58, 0);
-        if (isNight) {
-          const placedLanternGlow = new THREE.PointLight(0xff7842, 1.1, 9, 2);
-          placedLanternGlow.position.set(0, 0.05, 0);
-          root.add(placedLanternGlow);
-        }
       } else if (item.type === 'hy') {
         add(new THREE.BoxGeometry(1.2, 1.2, 0.08), 0xb51e27, 0, 0, 0, { emissive: 0x350609 });
         add(new THREE.PlaneGeometry(0.8, 0.8), 0xffe3a0, 0, 0, 0.055, { side: THREE.DoubleSide, emissive: 0x9b5212 });
       } else if (item.type === 'led') {
         add(new THREE.BoxGeometry(1.8, 0.12, 0.12), 0x54e8ff, 0, 0, 0, { emissive: 0x1aaeff, emissiveIntensity: 1.8 });
-        if (isNight) {
-          const placedLedGlow = new THREE.PointLight(0x54cfff, 0.9, 8, 2);
-          placedLedGlow.position.set(0, -0.2, 0);
-          root.add(placedLedGlow);
-        }
       } else {
         const robe = item.type === 'child' ? 0xd62d32 : item.type === 'bodhisattva' ? 0xf2bb58 : 0xd2a84c;
         add(new THREE.CylinderGeometry(0.48, 0.72, 1.45, 12), robe, 0, 0.72, 0);
@@ -3011,6 +2992,17 @@ export default function Temple3DScene({
     const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x293449, 0.18 + daylight * 1.0 + (isNight ? 0.12 : 0));
     hemiLight.position.set(0, 60, 0);
     scene.add(hemiLight);
+    if (isNight) {
+      [
+        [-22, 2.2, -24], [0, 2.2, -29], [22, 2.2, -24],
+        [-24, 2.2, 8], [24, 2.2, 8],
+        [-18, 2.2, 28], [0, 2.2, 34], [18, 2.2, 28],
+      ].forEach(([x, y, z]) => {
+        const courtyardGlow = new THREE.PointLight(0xffb75c, 0.9, 20, 2);
+        courtyardGlow.position.set(x, y, z);
+        scene.add(courtyardGlow);
+      });
+    }
 
     const sunLight = new THREE.DirectionalLight(0xfff4d2, daylight * sky.sunlight * 1.6);
     sunLight.position.set(34, 56, 38);
