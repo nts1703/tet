@@ -126,7 +126,7 @@ async function getUserWithFortunes(row) {
 }
 
 const isPhoneIdentifier = (value) => /^\+?[0-9][0-9\s()-]{5,20}$/.test(value.trim());
-const authEmailForPhone = (phone) => `account-${btoa(phone.trim()).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')}@login.temple.invalid`;
+const authEmailForPhone = (phone) => `account-${btoa(phone.trim()).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')}@accounts.example.com`;
 
 export async function findLoginAccount(identifier) {
   const clean = identifier.trim();
@@ -169,7 +169,7 @@ export async function createUserPassword({ phone, username, password, existingUs
   try {
     const client = requireClient();
     const cleanPhone = phone.trim();
-    const cleanUsername = username.trim().toLowerCase();
+    const cleanUsername = cleanPhone.toLowerCase();
     const { data: duplicate, error: duplicateError } = await client.from('users').select('id').eq('username', cleanUsername).maybeSingle();
     if (duplicateError) throw duplicateError;
     if (duplicate && duplicate.id !== existingUser?.id) return { error: 'Tên đăng nhập này đã được sử dụng.' };
