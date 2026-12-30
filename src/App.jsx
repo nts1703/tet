@@ -136,8 +136,8 @@ export default function App() {
   const [users, setUsers] = useState(() => JSON.parse(localStorage.getItem('temple-users') || 'null') || INITIAL_USERS);
   const [studioLoaded, setStudioLoaded] = useState(false);
 
-  const [currentUserId, setCurrentUserId] = useState(null);
-  const [isEnteredGame, setIsEnteredGame] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState(() => localStorage.getItem('temple-current-user-id'));
+  const [isEnteredGame, setIsEnteredGame] = useState(() => localStorage.getItem('temple-session-entered-game') === 'true');
   const [lobbyTab, setLobbyTab] = useState('config');
   const [phoneInput, setPhoneInput] = useState('');
   const [pendingApprovalPhone, setPendingApprovalPhone] = useState('');
@@ -212,6 +212,13 @@ export default function App() {
   }, [settings, rooms, fortunes, users, sky, placedObjects, statueFaces, statueFaceSettings]);
 
   useEffect(() => {
+    if (currentUserId) localStorage.setItem('temple-current-user-id', currentUserId);
+    else localStorage.removeItem('temple-current-user-id');
+    if (currentUserId && isEnteredGame) localStorage.setItem('temple-session-entered-game', 'true');
+    else localStorage.removeItem('temple-session-entered-game');
+  }, [currentUserId, isEnteredGame]);
+
+  useEffect(() => {
     setPlacedObjects((items) => {
       const cleaned = items.filter((item) => !['statue-main', 'statue-bodhisattva', 'statue-child'].includes(item.id));
       return cleaned.length === items.length ? items : cleaned;
@@ -253,6 +260,19 @@ export default function App() {
   const activeRooms = useMemo(() => rooms.filter((r) => r.active), [rooms]);
   const currentUser = useMemo(() => users.find((u) => u.id === currentUserId) || null, [users, currentUserId]);
 
+  useEffect(() => {
+    if (!currentUser || isEnteredGame) return;
+    setCharNameInput(currentUser.characterName || '');
+    const appearance = decodeAvatarStyle(currentUser.avatarStyle);
+    setCharAvatarInput(appearance.base);
+    setCharHairInput(appearance.hair);
+    setCharOutfitInput(appearance.outfit);
+    setCharTopColorInput(appearance.topColor);
+    setCharBottomColorInput(appearance.bottomColor);
+    setCharEyeInput(appearance.eyeStyle);
+    setCharMouthInput(appearance.mouthStyle);
+  }, [currentUser, isEnteredGame]);
+
   const handleLogin = async (e) => {
     e.preventDefault();
     const phone = phoneInput.trim();
@@ -260,7 +280,11 @@ export default function App() {
     const result = await loginOrRegisterByPhone(phone, isSupabaseConfigured ? settings.registrationMode : 'auto_approve');
     if (result.offline) notify('Máy chủ chưa xác thực được. Bạn đang dùng dữ liệu cục bộ trên thiết bị này.');
     const user = result.user;
-    setUsers((prev) => [...prev.filter((item) => item.id !== user.id), user]);
+    setUsers((prev) => {
+      const next = [...prev.filter((item) => item.id !== user.id), user];
+      localStorage.setItem('temple-users', JSON.stringify(next));
+      return next;
+    });
     if (user.approvalStatus === 'pending') { setPendingApprovalPhone(phone); return; }
     if (user.approvalStatus === 'rejected') { notify('Tài khoản chưa được duyệt vào chùa.'); return; }
     setCurrentUserId(user.id);
