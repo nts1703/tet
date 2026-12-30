@@ -2496,6 +2496,8 @@ export default function Temple3DScene({
   onMapPlace = () => {},
   throwRequest = null,
   onNearPlayerChange = () => {},
+  lixiBroadcastEvent = null,
+  onLixiBroadcast = () => {},
   isGameplayActive,
 }) {
   const containerRef = useRef(null);
@@ -2538,6 +2540,8 @@ export default function Temple3DScene({
   const hasPlayedIntroRef = useRef(false);
   const nearPlayerIdRef = useRef(null);
   const onNearPlayerChangeRef = useRef(onNearPlayerChange);
+  const onLixiBroadcastRef = useRef(onLixiBroadcast);
+  onLixiBroadcastRef.current = onLixiBroadcast;
   onNearPlayerChangeRef.current = onNearPlayerChange;
   const throwAnimTimerRef = useRef(0);
   const isStunnedRef = useRef(false);
@@ -2596,6 +2600,10 @@ export default function Temple3DScene({
         onlinePlayersRef.current.set(peer.id, peer);
         remoteUpsertRef.current?.(peer);
       })
+      .on('broadcast', { event: 'lixi-opened' }, ({ payload }) => {
+        if (!active || !payload || String(payload.id) === key) return;
+        onLixiBroadcastRef.current?.(payload);
+      })
       .on('broadcast', { event: 'player-throw' }, ({ payload }) => {
         if (!active || !payload?.targetId || localThrownRef.current) return;
         if (String(payload.targetId) === key) {
@@ -2652,6 +2660,7 @@ export default function Temple3DScene({
           yaw: root.rotation.y,
           isThrowing: throwAnimTimerRef.current > 0,
           isStunned: isStunnedRef.current,
+          isPraying: prayAnimTimerRef.current > 0,
           at: Date.now(),
         },
       });
@@ -2686,17 +2695,33 @@ export default function Temple3DScene({
           sceneRef.current.remove(remote.root);
           disposeObject3D(remote.root);
         }
-        const { root, carryArmsGroup: remoteCarryArms, stunStarsGroup: remoteStunStars } = createPlayerCharacter(peer.avatarStyle || 'monk_gold');
+        const {
+          root,
+          handsGroup: remoteHands,
+          carryArmsGroup: remoteCarryArms,
+          stunStarsGroup: remoteStunStars,
+          bodyPivot: remoteBodyPivot,
+          headPivot: remoteHeadPivot,
+          armLeftPivot: remoteArmLeftPivot,
+          armRightPivot: remoteArmRightPivot,
+        } = createPlayerCharacter(peer.avatarStyle || 'monk_gold');
         root.add(createPlayerNameTag(peer.name));
         root.position.set(Number(peer.x) || 0, Number(peer.y) || 0, Number(peer.z) || 0);
         sceneRef.current.add(root);
         remote = {
           root,
+          handsGroup: remoteHands,
           carryArmsGroup: remoteCarryArms,
           stunStarsGroup: remoteStunStars,
+          bodyPivot: remoteBodyPivot,
+          headPivot: remoteHeadPivot,
+          armLeftPivot: remoteArmLeftPivot,
+          armRightPivot: remoteArmRightPivot,
           avatarStyle: peer.avatarStyle || 'monk_gold',
           isThrowing: Boolean(peer.isThrowing),
           isStunned: Boolean(peer.isStunned),
+          isPraying: Boolean(peer.isPraying),
+          prayPhase: 0,
           target: new THREE.Vector3(Number(peer.x) || 0, Number(peer.y) || 0, Number(peer.z) || 0),
           targetYaw: Number(peer.yaw) || 0,
         };
@@ -2704,6 +2729,7 @@ export default function Temple3DScene({
       }
       remote.isThrowing = Boolean(peer.isThrowing);
       remote.isStunned = Boolean(peer.isStunned);
+      remote.isPraying = Boolean(peer.isPraying);
       remote.target.set(Number(peer.x) || 0, Number(peer.y) || 0, Number(peer.z) || 0);
       remote.targetYaw = Number(peer.yaw) || 0;
       const tag = remote.root.children.find((child) => child.isSprite);
@@ -4510,6 +4536,27 @@ export default function Temple3DScene({
       }
 
       remotePlayersRef.current.forEach((remote) => {
+        if (remote.handsGroup) {
+          remote.handsGroup.visible = Boolean(remote.isPraying);
+        }
+        if (remote.isPraying && remote.bodyPivot && remote.headPivot && remote.armLeftPivot && remote.armRightPivot) {
+          remote.prayPhase = (remote.prayPhase || 0) + dt * 3.5;
+          const bowWave = Math.abs(Math.sin(remote.prayPhase));
+          remote.bodyPivot.rotation.x = -bowWave * 0.38;
+          remote.headPivot.rotation.x = -bowWave * 0.2;
+          remote.armLeftPivot.rotation.x = THREE.MathUtils.lerp(remote.armLeftPivot.rotation.x, 1.05, 0.28);
+          remote.armLeftPivot.rotation.z = THREE.MathUtils.lerp(remote.armLeftPivot.rotation.z, 0.48, 0.28);
+          remote.armRightPivot.rotation.x = THREE.MathUtils.lerp(remote.armRightPivot.rotation.x, 1.05, 0.28);
+          remote.armRightPivot.rotation.z = THREE.MathUtils.lerp(remote.armRightPivot.rotation.z, -0.48, 0.28);
+        } else if (remote.bodyPivot && remote.headPivot && remote.armLeftPivot && remote.armRightPivot) {
+          remote.prayPhase = 0;
+          remote.bodyPivot.rotation.x = THREE.MathUtils.lerp(remote.bodyPivot.rotation.x, 0, 0.2);
+          remote.headPivot.rotation.x = THREE.MathUtils.lerp(remote.headPivot.rotation.x, 0, 0.2);
+          remote.armLeftPivot.rotation.x = THREE.MathUtils.lerp(remote.armLeftPivot.rotation.x, 0, 0.24);
+          remote.armLeftPivot.rotation.z = THREE.MathUtils.lerp(remote.armLeftPivot.rotation.z, 0, 0.24);
+          remote.armRightPivot.rotation.x = THREE.MathUtils.lerp(remote.armRightPivot.rotation.x, 0, 0.24);
+          remote.armRightPivot.rotation.z = THREE.MathUtils.lerp(remote.armRightPivot.rotation.z, 0, 0.24);
+        }
         if (remote.carryArmsGroup) {
           remote.carryArmsGroup.visible = Boolean(remote.isThrowing);
         }
@@ -4572,6 +4619,15 @@ export default function Temple3DScene({
       renderer.dispose();
     };
   }, [rooms, avatarStyle, moveVecRef, sky, placedObjects, statueFaces]);
+
+  useEffect(() => {
+    if (!lixiBroadcastEvent || !onlineChannelRef.current) return;
+    onlineChannelRef.current.send({
+      type: 'broadcast',
+      event: 'lixi-opened',
+      payload: lixiBroadcastEvent,
+    });
+  }, [lixiBroadcastEvent]);
 
   useEffect(() => {
     if (!throwRequest || !throwRequest.seq || throwRequest.seq === lastThrowSeqRef.current) return;

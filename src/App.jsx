@@ -168,6 +168,8 @@ export default function App() {
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [adminSceneOverlay, setAdminSceneOverlay] = useState(false);
   const [adminPin, setAdminPin] = useState('');
+  const [lixiBroadcastEvent, setLixiBroadcastEvent] = useState(null);
+  const [otherLixiNotice, setOtherLixiNotice] = useState(null);
   const [placementType, setPlacementType] = useState(null);
   const [sky, setSky] = useState(() => JSON.parse(localStorage.getItem('temple-sky') || 'null') || { hour: 9, sunlight: 0.85 });
   const [statueFaces, setStatueFaces] = useState(() => JSON.parse(localStorage.getItem('temple-statue-faces') || 'null') || {});
@@ -431,6 +433,12 @@ export default function App() {
       )
     );
     setLixiResult(prize);
+    setLixiBroadcastEvent({
+      id: currentUser.id,
+      name: currentUser.characterName || currentUser.phone || 'Người chơi',
+      amount: prize,
+      at: Date.now(),
+    });
     triggerCelebration(10000);
   };
 
@@ -462,6 +470,12 @@ export default function App() {
           placementType={placementType}
           onUpdateObject={updatePlacedObject}
           onMapPlace={placeObjectOnMap}
+          lixiBroadcastEvent={lixiBroadcastEvent}
+          onLixiBroadcast={(payload) => {
+            setOtherLixiNotice(payload);
+            window.clearTimeout(window.__otherLixiTimer);
+            window.__otherLixiTimer = window.setTimeout(() => setOtherLixiNotice(null), 5000);
+          }}
           isGameplayActive={Boolean(
             currentUser &&
               isEnteredGame &&
@@ -533,6 +547,17 @@ export default function App() {
         </div>
       )}
 
+      {/* Real-time Lixi Notification for Other Players (top-right below Admin) */}
+      {otherLixiNotice && (
+        <div className="fixed top-14 right-3 z-40 max-w-[260px] rounded-2xl bg-gradient-to-r from-rose-600 to-amber-600 text-white px-3.5 py-2.5 shadow-xl border border-amber-200/60 text-xs font-semibold animate-modal-in pointer-events-none">
+          🧧 <span className="font-bold">{otherLixiNotice.name}</span> vừa mở lì xì nhận được{' '}
+          <span className="font-extrabold text-amber-200">
+            {Number(otherLixiNotice.amount || 0).toLocaleString('vi-VN')}đ
+          </span>
+          !
+        </div>
+      )}
+
       {syncState.mode !== 'online' && (
         <div role="status" aria-live="polite" className="fixed top-[4.5rem] left-1/2 -translate-x-1/2 z-[55] w-[min(92vw,30rem)] rounded-2xl border border-amber-200/70 bg-stone-950/85 px-3 py-2 text-center text-[11px] font-medium leading-relaxed text-amber-50 shadow-xl backdrop-blur-md">
           {syncState.message}
@@ -575,6 +600,12 @@ export default function App() {
             >
               Tiếp tục
             </button>
+            <div className="rounded-2xl bg-amber-50/90 border border-amber-200/80 p-3 text-left text-[11px] text-stone-700 space-y-1">
+              <p className="font-bold text-amber-900">📜 Thể lệ &amp; Hướng dẫn nhanh</p>
+              <p>• <b>Bước 1:</b> Nhập SĐT để tạo nhân vật &amp; chọn trang phục.</p>
+              <p>• <b>Bước 2:</b> Di chuyển vào các gian thờ, bấm <b>Thắp hương</b> &amp; <b>Gieo quẻ</b>.</p>
+              <p>• <b>Bước 3:</b> Hoàn thành hết các gian để mở <b>Lì xì đầu năm</b>!</p>
+            </div>
           </form>
         </div>
       )}
