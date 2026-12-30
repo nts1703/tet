@@ -331,6 +331,51 @@ function createVietnameseTempleRoof(width, depth, height, roofMat, goldMat, wood
   return group;
 }
 
+function addRoofEdgeLights(group, width, depth, y, enabled) {
+  if (!enabled) return;
+  const hw = width / 2;
+  const hd = depth / 2;
+  const lift = Math.min(0.48, 0.24 + Math.min(width, depth) * 0.025);
+  const corners = [
+    new THREE.Vector3(-hw, y + lift, -hd - 0.12),
+    new THREE.Vector3(hw, y + lift, -hd - 0.12),
+    new THREE.Vector3(hw + 0.12, y + lift, hd),
+    new THREE.Vector3(-hw - 0.12, y + lift, hd),
+  ];
+  const curve = new THREE.CurvePath();
+  corners.forEach((start, i) => {
+    const end = corners[(i + 1) % corners.length];
+    const control = start.clone().add(end).multiplyScalar(0.5);
+    control.y = y;
+    curve.add(new THREE.QuadraticBezierCurve3(start, control, end));
+  });
+  const wireMat = new THREE.MeshStandardMaterial({
+    color: 0xffd579,
+    emissive: 0xffa91f,
+    emissiveIntensity: 2.1,
+    metalness: 0.12,
+    roughness: 0.28,
+  });
+  const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(48, Math.ceil((width + depth) * 5)), 0.035, 6, true), wireMat);
+  wire.userData.nightLed = true;
+  group.add(wire);
+
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe1a0 });
+  const bulbGeo = new THREE.SphereGeometry(0.045, 7, 6);
+  const bulbCount = Math.max(24, Math.ceil((width + depth) * 1.6));
+  for (let i = 0; i < bulbCount; i++) {
+    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+    bulb.position.copy(curve.getPointAt(i / bulbCount));
+    group.add(bulb);
+  }
+
+  [0.5].forEach((t) => {
+    const glow = new THREE.PointLight(0xffb548, 0.65, 11, 2);
+    glow.position.copy(curve.getPointAt(t));
+    group.add(glow);
+  });
+}
+
 // Grand Imperial Double-Eave Roof inspired by Reference Image 1 (Mái chồng diêm ngói vàng lưu ly, cổ lầu & lan can)
 function createGrandImperialRoof(width, depth, imperialRoofMat, crimsonWoodMat, goldMat, friezeMat) {
   const group = new THREE.Group();
@@ -495,6 +540,11 @@ function createTempleWindow(width, height, woodMat, withTetDecor = true, seeThro
       bulb.position.set(around[0], around[1], 0.14);
       win.add(bulb);
     }
+    if (daylight < 0.12) {
+      const windowGlow = new THREE.PointLight(0xffbe62, 0.48, 8, 2);
+      windowGlow.position.set(0, -height * 0.08, 0.42);
+      win.add(windowGlow);
+    }
   }
 
   const bars = Math.max(3, Math.floor(width / 0.34));
@@ -598,7 +648,7 @@ function createWoodenColumn(height, woodMat, radius = 0.26) {
 }
 
 // Enhanced 7-tier pagoda tower
-function createPagodaTower(roofMat, wallMat, goldMat, woodMat) {
+function createPagodaTower(roofMat, wallMat, goldMat, woodMat, isNight = false) {
   const pagoda = new THREE.Group();
   const tiers = 7;
   const redBannerMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
@@ -628,7 +678,7 @@ function createPagodaTower(roofMat, wallMat, goldMat, woodMat) {
       [bodyW / 2 + 0.03, 0, 0, Math.PI / 2],
       [-bodyW / 2 - 0.03, 0, 0, -Math.PI / 2],
     ].forEach(([wx, _, wz, ry]) => {
-      const win = createTempleWindow(winW, winH, woodMat, i === 0);
+      const win = createTempleWindow(winW, winH, woodMat, i === 0, false, isNight ? 0 : 1);
       win.position.set(wx, yBase + bodyH * 0.52, wz);
       win.rotation.y = ry;
       pagoda.add(win);
@@ -651,6 +701,7 @@ function createPagodaTower(roofMat, wallMat, goldMat, woodMat) {
     eave.position.y = yBase + bodyH + 0.14;
     eave.castShadow = true;
     pagoda.add(eave);
+    addRoofEdgeLights(pagoda, eaveW, eaveW, eave.position.y, isNight);
 
     const upperTier = new THREE.Mesh(new THREE.BoxGeometry(3.8 * tScale, 0.42, 3.8 * tScale), roofMat);
     upperTier.position.y = yBase + bodyH + 0.48;
@@ -959,7 +1010,7 @@ function createGrandBronzeCauldron() {
   return group;
 }
 
-function createIncenseBurner() {
+function createIncenseBurner(isNight = false) {
   const group = new THREE.Group();
   const bronzeMat = new THREE.MeshStandardMaterial({
     color: 0x4b3b2b,
@@ -996,15 +1047,21 @@ function createIncenseBurner() {
     group.add(ember);
   });
 
+  if (isNight) {
+    const emberGlow = new THREE.PointLight(0xff8b38, 0.85, 8, 2);
+    emberGlow.position.set(0, 1.45, 0);
+    group.add(emberGlow);
+  }
+
   return group;
 }
 
-function createLantern() {
+function createLantern(isNight = false) {
   const group = new THREE.Group();
   const redMat = new THREE.MeshStandardMaterial({
     color: 0xd92b2b,
     emissive: 0x7a1208,
-    emissiveIntensity: 0.55,
+    emissiveIntensity: isNight ? 1.25 : 0.55,
     roughness: 0.35,
   });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c44e, metalness: 0.6, roughness: 0.3 });
@@ -1024,6 +1081,12 @@ function createLantern() {
   const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.28, 8), goldMat);
   tassel.position.y = -0.52;
   group.add(tassel);
+
+  if (isNight) {
+    const innerLight = new THREE.PointLight(0xff7842, 1.15, 9, 2);
+    innerLight.position.set(0, -0.02, 0);
+    group.add(innerLight);
+  }
 
   return group;
 }
@@ -1260,6 +1323,11 @@ function createDetailedBlossomTree(x, z, type = 'mai', scale = 1, daylight = 1) 
     const bulb = new THREE.Mesh(ledGeometry, ledMaterial);
     bulb.position.set(Math.cos(angle) * radius, 1.65 + t * 1.38, Math.sin(angle) * radius);
     group.add(bulb);
+  }
+  if (daylight < 0.12) {
+    const blossomGlow = new THREE.PointLight(isDao ? 0xff75aa : 0xffd15e, 0.55, 7, 2);
+    blossomGlow.position.set(0, 2.35, 0);
+    group.add(blossomGlow);
   }
 
   group.scale.setScalar(scale);
@@ -2777,6 +2845,7 @@ export default function Temple3DScene({
       remote.name = peer.name;
     };
     const daylight = THREE.MathUtils.clamp(Math.sin(((sky.hour - 6) / 12) * Math.PI), 0, 1);
+    const isNight = daylight < 0.12;
     const objectGroup = new THREE.Group();
     placedObjects.forEach((item) => {
       const root = new THREE.Group();
@@ -2805,14 +2874,29 @@ export default function Temple3DScene({
           bulb.position.set(Math.cos(a) * 0.84, 2.1 + Math.sin(a * 2) * 0.38, Math.sin(a) * 0.84);
           root.add(bulb);
         }
+        if (isNight) {
+          const treeGlow = new THREE.PointLight(0xffc45b, 0.7, 8, 2);
+          treeGlow.position.set(0, 2.25, 0);
+          root.add(treeGlow);
+        }
       } else if (item.type === 'lantern') {
-        add(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 12), 0xd92332, 0, 0, 0, { emissive: 0x8b1118, emissiveIntensity: 0.3 });
+        add(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 12), 0xd92332, 0, 0, 0, { emissive: 0x8b1118, emissiveIntensity: isNight ? 1.15 : 0.3 });
         add(new THREE.ConeGeometry(0.5, 0.28, 12), 0xe8b84b, 0, 0.58, 0);
+        if (isNight) {
+          const placedLanternGlow = new THREE.PointLight(0xff7842, 1.1, 9, 2);
+          placedLanternGlow.position.set(0, 0.05, 0);
+          root.add(placedLanternGlow);
+        }
       } else if (item.type === 'hy') {
         add(new THREE.BoxGeometry(1.2, 1.2, 0.08), 0xb51e27, 0, 0, 0, { emissive: 0x350609 });
         add(new THREE.PlaneGeometry(0.8, 0.8), 0xffe3a0, 0, 0, 0.055, { side: THREE.DoubleSide, emissive: 0x9b5212 });
       } else if (item.type === 'led') {
         add(new THREE.BoxGeometry(1.8, 0.12, 0.12), 0x54e8ff, 0, 0, 0, { emissive: 0x1aaeff, emissiveIntensity: 1.8 });
+        if (isNight) {
+          const placedLedGlow = new THREE.PointLight(0x54cfff, 0.9, 8, 2);
+          placedLedGlow.position.set(0, -0.2, 0);
+          root.add(placedLedGlow);
+        }
       } else {
         const robe = item.type === 'child' ? 0xd62d32 : item.type === 'bodhisattva' ? 0xf2bb58 : 0xd2a84c;
         add(new THREE.CylinderGeometry(0.48, 0.72, 1.45, 12), robe, 0, 0.72, 0);
@@ -2924,7 +3008,7 @@ export default function Temple3DScene({
     renderer.domElement.addEventListener('pointermove', moveObjectDrag);
     renderer.domElement.addEventListener('pointerup', finishObjectDrag);
 
-    const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x293449, 0.18 + daylight * 1.0);
+    const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x293449, 0.18 + daylight * 1.0 + (isNight ? 0.12 : 0));
     hemiLight.position.set(0, 60, 0);
     scene.add(hemiLight);
 
@@ -3119,7 +3203,7 @@ export default function Temple3DScene({
           pGold.position.set(px, 2.2, zIn + (ws.z < 0 ? 0.02 : -0.02));
           scene.add(pGold);
 
-          const wl = createLantern();
+          const wl = createLantern(isNight);
           wl.scale.setScalar(0.75);
           wl.position.set(px, 3.2, zIn + (ws.z < 0 ? 0.25 : -0.25));
           scene.add(wl);
@@ -3133,7 +3217,7 @@ export default function Temple3DScene({
           plaque.position.set(xIn, 2.2, pz);
           scene.add(plaque);
 
-          const wl = createLantern();
+          const wl = createLantern(isNight);
           wl.scale.setScalar(0.75);
           wl.position.set(xIn + (ws.x < 0 ? 0.25 : -0.25), 3.2, pz);
           scene.add(wl);
@@ -3144,6 +3228,7 @@ export default function Temple3DScene({
 
     // Tam Quan main entrance gate arch at (0, 40)
     const gateRoof = createVietnameseTempleRoof(9.5, 3.4, 2.8, roofMat, goldMat, woodMat);
+    addRoofEdgeLights(gateRoof, 11.9, 5.8, 0.18, isNight);
     gateRoof.position.set(0, 3.8, 40);
     scene.add(gateRoof);
     [-3.8, 3.8].forEach((gx) => {
@@ -3158,7 +3243,7 @@ export default function Temple3DScene({
     });
 
     // Enhanced 7-tier pagoda tower in north-west wing
-    const pagoda = createPagodaTower(roofMat, wallMat, goldMat, woodMat);
+    const pagoda = createPagodaTower(roofMat, wallMat, goldMat, woodMat, isNight);
     pagoda.position.set(-25, 0, -24);
     scene.add(pagoda);
     addBoxCollider(-25, -24, 5.8, 5.8);
@@ -3167,7 +3252,7 @@ export default function Temple3DScene({
       [-3.5, 3.3, 40.6],
       [3.5, 3.3, 40.6],
     ].forEach(([lx, ly, lz]) => {
-      const l = createLantern();
+      const l = createLantern(isNight);
       l.position.set(lx, ly, lz);
       scene.add(l);
       lanterns.push(l);
@@ -3551,6 +3636,8 @@ export default function Temple3DScene({
           friezeMat
         );
         grandRoof.position.set(0, platformH + H, 0.75);
+        addRoofEdgeLights(grandRoof, W + 5.0, D + 6.6, 0.21, isNight);
+        addRoofEdgeLights(grandRoof, (W + 1.2) * 0.78 + 1.1, (D + 2.2) * 0.74 + 1.1, 2.38, isNight);
         hallGroup.add(grandRoof);
 
         // Warm sanctuary lighting inside the high hall
@@ -3603,6 +3690,11 @@ export default function Temple3DScene({
           );
           lotusLamp.position.set(lx, platformH + 1.62, altarZ + 0.72);
           hallGroup.add(lotusLamp);
+          if (isNight) {
+            const lotusGlow = new THREE.PointLight(0xff6680, 0.55, 5.5, 2);
+            lotusGlow.position.set(lx, platformH + 1.9, altarZ + 0.72);
+            hallGroup.add(lotusGlow);
+          }
         });
         [-1.3, 1.3].forEach((fx) => {
           const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.2, 0.18, 16), goldMat);
@@ -3648,7 +3740,7 @@ export default function Temple3DScene({
 
         // Incense Burner & Praying Mat inside Grand Hall
         const burnerZ = altarZ + 2.05;
-        const burner = createIncenseBurner();
+        const burner = createIncenseBurner(isNight);
         burner.scale.setScalar(1.25);
         burner.position.set(0, platformH, burnerZ);
         hallGroup.add(burner);
@@ -3675,9 +3767,9 @@ export default function Temple3DScene({
         ring.position.set(0, platformH + 0.08, prayZoneZ);
         hallGroup.add(ring);
 
-        const hLanternL = createLantern();
+        const hLanternL = createLantern(isNight);
         hLanternL.position.set(-2.4, platformH + 3.4, D / 2 + 1.85);
-        const hLanternR = createLantern();
+        const hLanternR = createLantern(isNight);
         hLanternR.position.set(2.4, platformH + 3.4, D / 2 + 1.85);
         hallGroup.add(hLanternL, hLanternR);
         lanterns.push(hLanternL, hLanternR);
@@ -3795,6 +3887,7 @@ export default function Temple3DScene({
         });
 
         const roof = createVietnameseTempleRoof(W + 1.6, D + 2.8, 2.7, roofMat, goldMat, woodMat);
+        addRoofEdgeLights(roof, W + 4.0, D + 5.2, 0.18, isNight);
         roof.position.set(0, H + 0.24, 0.55);
         hallGroup.add(roof);
 
@@ -3802,9 +3895,9 @@ export default function Temple3DScene({
         hallLight.position.set(0, H - 0.7, -0.5);
         hallGroup.add(hallLight);
 
-        const hLanternL = createLantern();
+        const hLanternL = createLantern(isNight);
         hLanternL.position.set(-doorWidth / 2 + 0.5, 3.05, D / 2 + 1.1);
-        const hLanternR = createLantern();
+        const hLanternR = createLantern(isNight);
         hLanternR.position.set(doorWidth / 2 - 0.5, 3.05, D / 2 + 1.1);
         hallGroup.add(hLanternL, hLanternR);
         lanterns.push(hLanternL, hLanternR);
@@ -3848,7 +3941,7 @@ export default function Temple3DScene({
         }
 
         const burnerZ = altarZ + 1.45;
-        const burner = createIncenseBurner();
+        const burner = createIncenseBurner(isNight);
         burner.position.set(0, 0.24, burnerZ);
         hallGroup.add(burner);
         addBoxCollider(room.x, room.z + burnerZ, 0.95, 0.95);
