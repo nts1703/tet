@@ -2867,7 +2867,7 @@ export default function Temple3DScene({
         if (String(payload.targetId) === key) {
           const startX = playerPosRef.current.x;
           const startZ = playerPosRef.current.z;
-          const endX = THREE.MathUtils.clamp(startX + (Number(payload.dirX) || 0) * 10, -33.5, 33.5);
+          const endX = THREE.MathUtils.clamp(startX + (Number(payload.dirX) || 0) * 10, -33.5, 130.2);
           const endZ = THREE.MathUtils.clamp(startZ + (Number(payload.dirZ) || 0) * 10, -39.5, 42);
           localThrownRef.current = {
             phase: 'lift',
@@ -3330,7 +3330,8 @@ export default function Temple3DScene({
     const perimeterWalls = [
       { w: 72, d: wallThickness, x: 0, z: -42, axis: 'x' },
       { w: wallThickness, d: 83, x: -35.5, z: -1, axis: 'z' },
-      { w: wallThickness, d: 83, x: 35.5, z: -1, axis: 'z' },
+      { w: wallThickness, d: 31, x: 35.5, z: -26.5, axis: 'z' },
+      { w: wallThickness, d: 31, x: 35.5, z: 24.5, axis: 'z' },
       { w: 31.5, d: wallThickness, x: -19.75, z: 40, axis: 'x' },
       { w: 31.5, d: wallThickness, x: 19.75, z: 40, axis: 'x' },
     ];
@@ -3367,7 +3368,7 @@ export default function Temple3DScene({
           lanterns.push(wl);
         }
       } else {
-        for (let pz = -34; pz <= 34; pz += 11.5) {
+        for (let pz = ws.z - ws.d / 2 + 4; pz <= ws.z + ws.d / 2 - 4; pz += 11.5) {
           const xIn = ws.x < 0 ? ws.x + 0.54 : ws.x - 0.54;
           const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.65, 0.65), tetBannerRedMat);
           plaque.rotation.x = Math.PI / 4;
@@ -3384,6 +3385,15 @@ export default function Temple3DScene({
     });
 
     // New illuminated Gothic church campus opposite the temple.
+    const churchApproach = new THREE.Mesh(
+      new THREE.PlaneGeometry(22, 8),
+      new THREE.MeshStandardMaterial({ color: 0xc9c0b0, roughness: 0.82 })
+    );
+    churchApproach.rotation.x = -Math.PI / 2;
+    churchApproach.position.set(45.8, 0.08, -1);
+    churchApproach.receiveShadow = true;
+    scene.add(churchApproach);
+
     const church = new THREE.Group();
     church.position.set(91, 0, -1);
     scene.add(church);
@@ -4492,7 +4502,7 @@ export default function Temple3DScene({
           }
         };
         for (let s = 0; s < steps; s++) {
-          attemptAxisMove('x', (moveX * speed * dt) / steps, -34.2, 34.2);
+          attemptAxisMove('x', (moveX * speed * dt) / steps, -34.2, 130.2);
           attemptAxisMove('z', (moveZ * speed * dt) / steps, -40.8, 43.5);
         }
       }
