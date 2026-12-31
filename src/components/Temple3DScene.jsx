@@ -3383,6 +3383,61 @@ export default function Temple3DScene({
       }
     });
 
+    // New illuminated Gothic church campus opposite the temple.
+    const church = new THREE.Group();
+    church.position.set(91, 0, -1);
+    scene.add(church);
+    const cStone = new THREE.MeshStandardMaterial({ color: 0x918b80, roughness: 0.75 });
+    const cRoof = new THREE.MeshStandardMaterial({ color: 0x343947, roughness: 0.6 });
+    const cGlass = new THREE.MeshStandardMaterial({ color: 0x91c7ec, emissive: 0x345e91, emissiveIntensity: 0.5 });
+    const cGold = new THREE.MeshStandardMaterial({ color: 0xffd37a, emissive: 0xff9b38, emissiveIntensity: 0.85 });
+    const cDoor = new THREE.MeshStandardMaterial({ color: 0x352822 });
+    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(72,84),new THREE.MeshStandardMaterial({color:0xaaa49a,roughness:0.85}));
+    plaza.rotation.x=-Math.PI/2; plaza.position.y=0.04; church.add(plaza);
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(8,66),new THREE.MeshStandardMaterial({color:0xc9c0b0}));
+    path.rotation.x=-Math.PI/2; path.position.set(0,0.07,3); church.add(path);
+
+    const churchBuilding=(x,z,scale,main=false)=>{
+      const g=new THREE.Group(); g.position.set(x,0.12,z); g.scale.setScalar(scale); church.add(g);
+      const w=main?18:10,d=main?24:14,h=main?12:7;
+      const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),cStone); body.position.y=h/2; body.castShadow=true; body.receiveShadow=true; g.add(body);
+      const cap=new THREE.Mesh(new THREE.BoxGeometry(w+0.8,0.6,d+0.8),cRoof); cap.position.y=h+0.2; g.add(cap);
+      const fs=new THREE.Shape(); fs.moveTo(-w/2-0.4,0); fs.lineTo(0,main?7:4); fs.lineTo(w/2+0.4,0); fs.closePath();
+      const frontGable=new THREE.Mesh(new THREE.ShapeGeometry(fs),cStone); frontGable.position.set(0,h,d/2+0.03); g.add(frontGable);
+      (main?[-7.5,7.5]:[0]).forEach(tx=>{
+        const th=main?14:8, tower=new THREE.Mesh(new THREE.BoxGeometry(main?3.2:2.2,th,main?3.2:2.2),cStone);
+        tower.position.set(tx,h*0.42+th/2,d/2+0.15); g.add(tower);
+        const spire=new THREE.Mesh(new THREE.ConeGeometry(main?2.3:1.55,main?5:3.4,4),cRoof); spire.position.set(tx,tower.position.y+th/2+(main?2.5:1.7),d/2+0.15); spire.rotation.y=Math.PI/4; g.add(spire);
+        const stem=new THREE.Mesh(new THREE.BoxGeometry(0.16,1.4,0.16),cGold); stem.position.set(tx,spire.position.y+(main?3:2),d/2+0.15);
+        const arm=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.15,0.16),cGold); arm.position.set(tx,stem.position.y+0.25,d/2+0.15); g.add(stem,arm);
+      });
+      const portal=new THREE.Mesh(new THREE.BoxGeometry(main?3.3:2.2,main?5:3.5,0.2),cDoor); portal.position.set(0,main?2.6:1.8,d/2+0.16); g.add(portal);
+      const rose=new THREE.Mesh(new THREE.CircleGeometry(main?1.35:0.8,20),cGlass); rose.position.set(0,h-2.1,d/2+0.18); g.add(rose);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(main?1.45:0.9,0.11,8,24),cGold); ring.position.copy(rose.position); g.add(ring);
+      (main?[-6.5,-3.3,3.3,6.5]:[-3.3,3.3]).forEach(wx=>{
+        const win=new THREE.Mesh(new THREE.BoxGeometry(main?1:0.72,main?4:2.6,0.14),cGlass); win.position.set(wx,h*0.58,d/2+0.14); g.add(win);
+      });
+      for(let s=-1;s<=1;s+=2) for(let zz=-d/2+3;zz<d/2;zz+=5){
+        const win=new THREE.Mesh(new THREE.BoxGeometry(0.14,main?3.4:2.1,1),cGlass); win.position.set(s*(w/2+0.08),h*0.56,zz); g.add(win);
+      }
+      const light=new THREE.PointLight(0xffc56d,main?2.4:1.1,main?34:20); light.position.set(0,h*0.7,d/2+4); g.add(light);
+    };
+    churchBuilding(0,-4,1,true);
+    churchBuilding(-23,-20,0.72); churchBuilding(23,-20,0.72);
+    churchBuilding(-22,18,0.62); churchBuilding(22,18,0.62);
+
+    for(let z=-34;z<=34;z+=8){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.14,4.1,10),cDoor); post.position.set(0,2.05,z); church.add(post);
+      const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.32,12,10),cGold); bulb.position.set(0,4.15,z); church.add(bulb);
+      const lamp=new THREE.PointLight(0xffcf83,0.75,13); lamp.position.copy(bulb.position); church.add(lamp);
+    }
+    [-1,1].forEach(side=>{for(let z=-30;z<=30;z+=12){
+      const b=new THREE.Mesh(new THREE.SphereGeometry(0.38,12,10),cGold); b.scale.y=1.25; b.position.set(side*31,3.4,z); church.add(b);
+      const l=new THREE.PointLight(0xffbd68,0.65,10); l.position.copy(b.position); church.add(l);
+    }});
+    const tree=new THREE.Group(); tree.position.set(0,0,29); church.add(tree);
+    [0,1,2].forEach(i=>{const c=new THREE.Mesh(new THREE.ConeGeometry(4.2-i*0.9,5.2,10),cRoof); c.position.y=2.6+i*3.1; tree.add(c);});
+    const star=new THREE.Mesh(new THREE.OctahedronGeometry(0.85),cGold); star.position.y=12; tree.add(star);
     // Tam Quan main entrance gate arch at (0, 40)
     const gateRoof = createVietnameseTempleRoof(9.5, 3.4, 2.8, roofMat, goldMat, woodMat);
     addRoofEdgeLights(gateRoof, 11.9, 5.8, 0.18, isNight);
